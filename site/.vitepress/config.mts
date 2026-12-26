@@ -1,14 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { basename, posix } from 'node:path'
 import { defineConfig } from 'vitepress'
-import prototype from '../../docs/.vitepress/config.mts'
 
 const { source, output, current, projects, versions, base } = JSON.parse(
   readFileSync(process.env.SITE_BUILD!, 'utf8')
 )
 const prefix = current?.path ?? ''
 const pages = Object.entries<{ file: string; title: string }>(current?.pages ?? {})
-const routes = new Map(pages.map(([key, page]) => [page.file, key]))
+const routes = new Map(pages.filter(([, page]) => page.file).map(([key, page]) => [page.file, key]))
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -17,14 +16,28 @@ export default defineConfig({
   outDir: output + '/' + prefix,
   base: base + prefix,
   themeConfig: {
-    ...prototype.themeConfig,
-    branch: undefined,
-    branchRoot: undefined,
+    docFooter: { prev: '上一篇', next: '下一篇' },
+    outline: { label: '本页目录' },
+    sidebarMenuLabel: '文档目录', returnToTopLabel: '返回顶部',
+    darkModeSwitchLabel: '外观', darkModeSwitchTitle: '切换至深色模式',
+    lightModeSwitchTitle: '切换至浅色模式', skipToContentLabel: '跳至正文',
+    socialLinks: [{ icon: 'github', link: 'https://github.com/Echo-As-Record/docs' }],
     siteRoot: base,
     projects, current, versions,
     nav: [],
     siteTitle: current?.name ?? 'Tenon / Ear 开发文档',
-    search: current ? prototype.themeConfig?.search : undefined,
+    search: current ? { provider: 'local', options: {
+      miniSearch: { options: {
+        tokenize: (text) => text.toLowerCase().match(/[\p{Script=Han}]|[a-z0-9_]+/gu) || [],
+      }, searchOptions: { combineWith: 'AND' } },
+      translations: {
+        button: { buttonText: '搜索文档', buttonAriaLabel: '搜索文档' },
+        modal: {
+          displayDetails: '显示详情', resetButtonTitle: '清除', noResultsText: '没有找到相关内容',
+          footer: { selectText: '打开', navigateText: '选择', closeText: '关闭' },
+        },
+      },
+    } } : undefined,
     sidebar: current ? [{ text: current.name, items: [
       { text: '概览', link: '/' },
       ...pages.map(([key, page]) => ({ text: page.title, link: '/' + key }))

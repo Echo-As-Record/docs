@@ -55,6 +55,19 @@ def snapshot(repo, project, edition, source):
         (source / f"{key}.md").write_text(text, encoding="utf-8")
     if not pages:
         raise ValueError("Empty edition")
+    # Keep the original Ear tutorials available on the development snapshot until D3.
+    if edition["label"] == "dev" and project.get("guides"):
+        guides = {}
+        for key, path in project["guides"].items():
+            if slug(key) in pages or key in ("404", "index"):
+                raise ValueError(f"Conflicting guide: {key}")
+            file = (ROOT / path).resolve(strict=True)
+            if not file.is_relative_to(ROOT / "docs") or file.suffix != ".md":
+                raise ValueError(path)
+            title = file.read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
+            guides[key] = {"guide": path, "title": title}
+            shutil.copyfile(file, source / f"{key}.md")
+        pages = guides | pages
     return {
         "name": project["name"],
         "label": edition["label"],
@@ -94,6 +107,33 @@ def assemble(sources, work, repos):
         if not versions:
             raise ValueError(f"No versions for {key}")
     return catalog
+
+
+def redirect_legacy(dist, base):
+    """Keep bookmarks to both deployments of the previous site, not a second site."""
+    routes = {
+        "": "",
+        "versions.html": "ear/dev/versions.html",
+        "tenon/start.html": "tenon/dev/start.html",
+        "tenon/package.html": "tenon/dev/model.html",
+        "tenon/rpc.html": "tenon/dev/protocol.html",
+    }
+    for key in ("start", "processor", "apps", "settings", "check"):
+        routes[f"ear/{key}.html"] = f"ear/dev/{key}.html"
+    for old, new in routes.items():
+        if not (dist / (new or "index.html")).is_file():
+            raise ValueError(f"Missing redirect destination: {new}")
+        for prefix in ("", "dev/"):
+            if not prefix and not old:
+                continue
+            path = dist / prefix / (old or "index.html")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("x", encoding="utf-8") as stream:
+                stream.write(
+                    '<!doctype html><meta charset="utf-8"><title>文档地址已更新</title>'
+                    f'<script>location.replace("{base}{new}"+location.search+location.hash)</script>'
+                    f'<a href="{base}{new}">打开新地址</a>'
+                )
 
 
 def build(output, repos, base):
@@ -150,6 +190,7 @@ def build(output, repos, base):
                 src = work / item["path"]
                 shutil.copyfile(ROOT / "site/project.md", src / "index.md")
                 render(src, item, versions)
+        redirect_legacy(work / "dist", base)
         shutil.copytree(work / "dist", output)
 
 

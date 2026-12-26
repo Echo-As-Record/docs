@@ -79,3 +79,10 @@ class AssemblyTest(unittest.TestCase):
     def test_no_overwrite(self):
         with self.assertRaises(FileExistsError):
             build(self.root, None, "/docs/")
+
+    def test_transition_guides_are_only_in_dev_and_have_distinct_origins(self):
+        self.project["guides"] = {"start": "docs/ear/start.md"}
+        latest, previous = self.collect()["example"]
+        self.assertEqual(latest["pages"]["start"]["guide"], "docs/ear/start.md")
+        self.assertNotIn("file", latest["pages"]["start"])
+        self.assertNotIn("start", previous["pages"])

@@ -1,46 +1,31 @@
 # Tenon 与 Ear 开发文档
 
-[在线阅读 · main](https://echo-as-record.github.io/docs/) · [开发预览 · dev](https://echo-as-record.github.io/docs/dev/)
+[文档首页](https://echo-as-record.github.io/docs/) · [Tenon](https://echo-as-record.github.io/docs/tenon/dev/) · [Ear 功能模块](https://echo-as-record.github.io/docs/ear/dev/)
 
-面向使用 Tenon 构建软件的开发者和 Ear 功能模块作者。本站使用 VitePress 生成中文教程和外部契约导读，不收录 ADR、内部实现和部署记录。
+## 更新与发布
 
-## 分支发布
+本站只维护 `main` 一条发布线。修改、验证后直接推送到 `main`，[GitHub Actions](.github/workflows/pages.yml) 会构建全部项目并一次性发布 GitHub Pages。也可在 `main` 手动触发。PR 只检查，不部署。旧的 `/docs/dev/` 地址只做兼容跳转。
 
-`main` 是默认阅读版，`dev` 是开发预览版。右上角切换的是文档仓库的分支，不是 Tenon 或 Ear 的软件版本。两版各自使用本分支的页面、锁文件和搜索索引。切换时保留当前文章和锚点；另一分支没有该文章时返回该分支首页。
+站内的 `dev` 是 **Tenon 或 Ear 各自的软件开发快照**，不代表文档仓库分支。每个项目独立生成目录、页面和搜索索引。只有一个版本时显示标签，有多个版本时可以切换文章；目标版本没有该文时返回该版本的概览。
 
-向 `main` 推送或 `dev` 推送通过检查后，由默认分支的 [Pages 工作流](.github/workflows/pages.yml) 重新构建两版并一次发布。PR 只做构建检查，不发布。只有部署任务持有 Pages 写权限。保留 `dev/` 路径供预览版使用。
+## 维护内容
 
-## 本地构建
+- 在软件仓库中随代码维护普通 GitHub Flavored Markdown。一级标题放在首行，使用相对链接，不依赖站点组件或指令。ADR、TODO、内部维护记录不作为站内正文发布。
+- 在[来源清单](sources.toml)中更新相应项目的受审提交和页面白名单。版本号取自软件本身。上游仓库推送不会直接改变线上内容；文档站更新固定提交并推送 `main` 后才会发布。
+- 每个项目的 `editions` 第一项为默认版本。新增版本可在该项用 `pages` 覆盖文件映射，稳定的页面键用于跨版本导航。指向未收录文件的相对链接会打开上游相同提交的 GitHub 页面。
+- Tenon 开发指南从 `tenon-host` 读取。Ear 的契约从 Core 读取，迁移完成前，现有入门教程和[配套版本](docs/versions.md)由 `ear.guides` 补充，并单独标注教程原文来源。
 
-使用 Node.js 22 或 24 和 npm，在此目录运行：
+## 构建与预览
+
+准备 Git、Python 3.11+、Node.js 22 或 24、npm。首次构建需要网络；只构建可信来源，静态站生成器不是沙箱。
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+python3 -B -m unittest discover -s tests -v
 npm run build
 npm run preview
 ```
 
-以终端输出的本机地址为准。编辑时可运行 `npm run dev`。静态站点产物在 `docs/.vitepress/dist/`。若使用子路径托管，构建前设置带首尾斜杠的 `DOCS_BASE`，例如 `DOCS_BASE=/docs/ npm run build`。不需要 Ear、Tenon 或数据库就能阅读和构建站点。
+在浏览器打开 `http://127.0.0.1:4173/docs/`。构建不覆盖已有目录。需要保留之前的结果时，给装配器指定新目录，例如 `python3 tools/build.py preview-next/docs --base /docs/`，再以 `preview-next/` 为静态根目录预览。
 
-## 软件项目版预览（D1，本地）
-
-与上面的线上原型分开构建。这里的 `dev` 指各软件仓库的开发快照，和本站的 Git 分支无关。需要 Python 3.11+、Git 和前面安装的 VitePress 依赖。在仓库根运行：
-
-```sh
-python3 -B -m unittest discover -s tests -v
-python3 tools/build.py ./preview/docs --base /docs/
-```
-
-成品是 `preview/docs/`，可把 `preview/` 作为本机静态预览的根目录，打开 `/docs/`。输出目录须事先不存在。要部署在站点根路径，省略 `--base`。没有改动现有 Pages 的发布方式。
-
-- [来源清单](sources.toml)按项目列出完整 Git 提交、版本标签和页面白名单，第一项为默认入口。版本号取该提交的软件清单，不根据分支名推断。默认从公开仓库取固定提交；离线时可传 `--repos /本机源码目录`，其中 `tenon/`、`ear/` 是包含这些提交的 Git 仓库，未提交的改动不会进入站点。
-- 新增版本时在对应项目的 `editions` 中增加 `{ label = "版本标签", commit = "完整提交号" }`。如目录不同，可在该项单独给出 `pages` 映射。保持页面键不变即可跨版本跳转。没有对应文章时回到该版本概览。只有一个版本时不显示空选择器。
-- 上游只维护普通 GFM，首行用一级标题。站点只装配受审的 Markdown；同版白名单内相对链接留在站内，其他源码链接指向该提交的 GitHub 页面。不得把整个上游目录、ADR、构建脚本或 VitePress 组件放进白名单。构建输入必须来自可信修订，格式检查不提供沙箱。
-- 目前借用两个项目已有的公开契约验证装配。后续整理指南时，改映射而不复制正文。自动发现发行 Tag、按依赖修订配对和线上切换不在 D1 范围内。
-
-## 内容维护
-
-- [Tenon 入门](docs/tenon/start.md) 不依赖 Ear。[Ear 入门](docs/ear/start.md) 在离线阶段不依赖宿主或账号。
-- [版本对照](docs/versions.md) 记录开发基线。更新时同步检查教程中的 Git 修订、源码链接、CLI 和测试结果，不能用当前分支名替代固定版本。
-- 站点引用上游协议及机器定义，不另建 Schema 副本。教程的动手修改只在独立实验目录执行；不要操作用户实例。
-- 发布前验证所有页面的内部链接、中文搜索、窄屏和深色模式，并复现实例。页面源文件放在 `docs/`，导航在 `docs/.vitepress/config.mts`。
+离线装配时，在安装前端依赖后给装配器传 `--repos /本机源码目录`，其中 `tenon/`、`ear/` 是包含受审提交的 Git 仓库；未提交的上游修改不会进入成品。省略 `--base` 时生成适用于站点根路径的版本。

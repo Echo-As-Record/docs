@@ -4,7 +4,7 @@
 
 ## 准备环境
 
-使用非 root 的 Linux 开发账号。准备 Git、uv、Python 3.14、[已构建的 Tenon](../tenon/start.md#构建宿主) 和本机 Docker。先在模板根目录执行，设置 `TENON` 为宿主可执行文件的绝对路径。
+使用非 root 的 Linux 开发账号。准备 Git、uv、Python 3.14、[配套的 Tenon 构建](https://github.com/Echo-As-Record/tenon-host/blob/f219643ad5ac42f9b418a0eafac7bf1f1f4b4157/CONTRIBUTING.md#本地构建)（提交 `f219643`） 和本机 Docker。先在模板根目录执行，设置 `TENON` 为宿主可执行文件的绝对路径。
 
 ```bash
 : "${TENON:?请先设置 Tenon 绝对路径}"

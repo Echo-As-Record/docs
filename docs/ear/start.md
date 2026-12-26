@@ -54,8 +54,8 @@ python3 -ISB tools/pack.py dist
 
 现在应再次全部通过。`dist` 必须事先不存在，成品里只有根清单和 `modules/` 下的运行文件。交付的是这个成品目录，不是仓库根目录。
 
-::: tip 发布自己的包之前
-改用自己的命名空间和包名，按改动更新软件版本。不要在已有实例里用教学包身份替换别人的安装。这里完成的是离线验证；[用 Core 检查成品](./check.md)才能验证真实准入与调用。
-:::
+> **发布自己的包之前**
+>
+> 改用自己的命名空间和包名，按改动更新软件版本。不要在已有实例里用教学包身份替换别人的安装。这里完成的是离线验证；[用 Core 检查成品](./check.md)才能验证真实准入与调用。
 
 [查看一次任务的完整顺序](./processor.md) · [查看固定版业务源文件](https://github.com/Echo-As-Record/ear-package-template/blob/1dc0d49703f33da09ede2912b5fcf32066ef48de/modules/text_count/processor.py)
