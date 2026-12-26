@@ -22,6 +22,22 @@ npm run preview
 
 以终端输出的本机地址为准。编辑时可运行 `npm run dev`。静态站点产物在 `docs/.vitepress/dist/`。若使用子路径托管，构建前设置带首尾斜杠的 `DOCS_BASE`，例如 `DOCS_BASE=/docs/ npm run build`。不需要 Ear、Tenon 或数据库就能阅读和构建站点。
 
+## 软件项目版预览（D1，本地）
+
+与上面的线上原型分开构建。这里的 `dev` 指各软件仓库的开发快照，和本站的 Git 分支无关。需要 Python 3.11+、Git 和前面安装的 VitePress 依赖。在仓库根运行：
+
+```sh
+python3 -B -m unittest discover -s tests -v
+python3 tools/build.py ./preview/docs --base /docs/
+```
+
+成品是 `preview/docs/`，可把 `preview/` 作为本机静态预览的根目录，打开 `/docs/`。输出目录须事先不存在。要部署在站点根路径，省略 `--base`。没有改动现有 Pages 的发布方式。
+
+- [来源清单](sources.toml)按项目列出完整 Git 提交、版本标签和页面白名单，第一项为默认入口。版本号取该提交的软件清单，不根据分支名推断。默认从公开仓库取固定提交；离线时可传 `--repos /本机源码目录`，其中 `tenon/`、`ear/` 是包含这些提交的 Git 仓库，未提交的改动不会进入站点。
+- 新增版本时在对应项目的 `editions` 中增加 `{ label = "版本标签", commit = "完整提交号" }`。如目录不同，可在该项单独给出 `pages` 映射。保持页面键不变即可跨版本跳转。没有对应文章时回到该版本概览。只有一个版本时不显示空选择器。
+- 上游只维护普通 GFM，首行用一级标题。站点只装配受审的 Markdown；同版白名单内相对链接留在站内，其他源码链接指向该提交的 GitHub 页面。不得把整个上游目录、ADR、构建脚本或 VitePress 组件放进白名单。构建输入必须来自可信修订，格式检查不提供沙箱。
+- 目前借用两个项目已有的公开契约验证装配。后续整理指南时，改映射而不复制正文。自动发现发行 Tag、按依赖修订配对和线上切换不在 D1 范围内。
+
 ## 内容维护
 
 - [Tenon 入门](docs/tenon/start.md) 不依赖 Ear。[Ear 入门](docs/ear/start.md) 在离线阶段不依赖宿主或账号。
