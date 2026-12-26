@@ -1,0 +1,74 @@
+name: Publish docs
+
+on:
+  push:
+    branches: [main]
+  # 发布始终从默认分支发起，不放宽 github-pages 的分支限制。
+  workflow_run:
+    workflows: [Check docs]
+    types: [completed]
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.event_name == 'workflow_run' && github.event.workflow_run.event != 'push' && github.run_id || 'site' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          path: main
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/dev
+          path: dev
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Build each branch with its own lockfile and search index
+        env:
+          DOCS_BASE: /docs/
+        run: |
+          for branch in main dev; do
+            git -C "$branch" log -1 --format="$branch %H"
+            npm --prefix "$branch" ci --ignore-scripts
+            DOCS_BRANCH="$branch" npm --prefix "$branch" run build
+          done
+          cp -R main/docs/.vitepress/dist _site
+          test ! -e _site/dev
+          cp -R dev/docs/.vitepress/dist _site/dev
+          test -s _site/index.html && test -s _site/dev/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
