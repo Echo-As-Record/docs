@@ -6,6 +6,10 @@ import { computed } from 'vue'
 const { Layout } = DefaultTheme
 const { theme, page } = useData()
 const { current, versions, siteRoot } = theme.value
+const branches = ['main', 'dev'].map(label =>
+  versions.find(v => v.kind === 'branch' && v.label === label) ?? { label }
+)
+const tags = versions.filter(v => v.kind === 'tag')
 const key = computed(() => page.value.relativePath.replace(/\.md$/, ''))
 const dependency = current?.tenonLink
 const tenonURL = dependency?.startsWith('https://') ? dependency : siteRoot + dependency
@@ -14,9 +18,10 @@ const origin = computed(() => {
   return file ? `${current.repo}/blob/${current.commit}/${file}` : `${current.repo}/tree/${current.commit}`
 })
 function switchVersion(event) {
-  const target = versions.find(v => v.label === event.target.value)
-  const article = Object.hasOwn(target.pages, key.value)
-  location.assign(siteRoot + target.path + (article ? `${key.value}.html${location.hash}` : ''))
+  const target = versions.find(v => v.path === event.target.value)
+  if (!target) return
+  const article = target.pages.includes(key.value)
+  location.assign(siteRoot + target.path + (article ? `${key.value}.html${location.search}${location.hash}` : ''))
 }
 </script>
 
@@ -24,14 +29,21 @@ function switchVersion(event) {
   <Layout>
     <template v-if="current" #nav-bar-content-after>
       <a class="projects" :href="siteRoot" target="_self">全部项目</a>
-      <select v-if="versions.length > 1" aria-label="软件版本" :value="current.label" @change="switchVersion">
-        <option v-for="v in versions" :key="v.label" :value="v.label">{{ v.label }}</option>
+      <select aria-label="切换分支或标签" :title="current.label" :value="current.path" @change="switchVersion">
+        <optgroup label="分支">
+          <option v-for="v in branches" :key="v.label" :value="v.path || ''" :disabled="!v.path">
+            {{ v.label }}{{ v.path ? '' : '（暂无文档）' }}
+          </option>
+        </optgroup>
+        <optgroup label="标签">
+          <option v-if="!tags.length" disabled value="">暂无可用标签</option>
+          <option v-for="v in tags" :key="v.path" :value="v.path">{{ v.label }}</option>
+        </optgroup>
       </select>
-      <span v-else class="badge">{{ current.label }}</span>
     </template>
     <template v-if="current" #doc-before>
       <div class="revision">
-        <span>{{ current.name }} {{ current.version }} · {{ current.label }}</span>
+        <span>{{ current.name }} {{ current.version }} · {{ current.kind === 'tag' ? '标签' : '分支' }} {{ current.label }}</span>
         <a :href="origin" target="_blank" rel="noopener">查看源码 · {{ current.commit.slice(0,7) }} ↗</a>
         <a v-if="dependency" :href="tenonURL" target="_self">配套 Tenon · {{ current.tenon.slice(0,7) }} ↗</a>
       </div>
@@ -40,10 +52,12 @@ function switchVersion(event) {
 </template>
 
 <style scoped>
-.projects, select, .badge { margin-left: 16px; font-size: 13px; }
-select, .badge { border-radius: 6px; padding: 4px 12px; color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); font-weight: 600; }
-select { appearance: auto; cursor: pointer; }
-.revision { display:flex; flex-wrap:wrap; gap:4px 18px; color:var(--vp-c-text-2); margin-bottom:16px; font-size:13px; }
+.projects, select { margin-left: 16px; font-size: 13px; }
+select { appearance: auto; cursor: pointer; field-sizing: content; min-width: 72px; max-width: 175px; border-radius: 6px; padding: 4px 8px; color: var(--vp-c-brand-1); background: var(--vp-c-brand-soft); font-weight: 600; }
+select:focus-visible { outline: 2px solid var(--vp-c-brand-1); }
+optgroup, option { background: var(--vp-c-bg); color: var(--vp-c-text-1); }
+option:disabled { color: var(--vp-c-text-3); }
+.revision { display:flex; flex-wrap:wrap; gap:4px 18px; overflow-wrap:anywhere; color:var(--vp-c-text-2); margin-bottom:16px; font-size:13px; }
 .revision a, .projects:hover { color:var(--vp-c-brand-1); }
-@media(max-width: 767px) { .projects, select, .badge { margin-left: 0; } }
+@media(max-width: 767px) { .projects, select { margin-left: 0; } select { max-width: 90px; } }
 </style>

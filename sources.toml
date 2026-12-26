@@ -1,10 +1,9 @@
-# 首选最新正式版本，无可用标签时进入 dev。仅装配列出的 Markdown。
+# 每个软件项目只取 main、dev 和标签指向的快照。只装配列出的 Markdown。
 [tenon]
 name = "Tenon"
 summary = "构建本地模块化软件，理解包与服务、进程生命周期和双向 RPC。"
 repository = "tenon-host"
 version_field = "Cargo.toml:package"
-branch = "dev"
 
 [tenon.pages]
 intro = "docs/developer/README.md"
@@ -21,7 +20,6 @@ name = "Ear Core"
 summary = "为 Ear 编写处理器和应用，了解记录、用户授权与设置。"
 repository = "Echo-As-Record"
 version_field = "pyproject.toml:project"
-branch = "dev"
 
 [ear.pages]
 intro = "docs/developer/README.md"

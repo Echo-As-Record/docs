@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.build import assemble, build, discover, git, tenon_link
+from tools.build import assemble, build, discover, git, ref_path, tenon_link
 
 
 class AssemblyTest(unittest.TestCase):
@@ -20,13 +20,12 @@ class AssemblyTest(unittest.TestCase):
         (self.repo / "guide.md").write_text("# Not committed\n")
         self.project = {
             "name": "Example",
-            "branch": "dev",
             "repository": "example",
             "version_field": "Cargo.toml:package",
             "pages": {"intro": "guide.md"},
             "editions": [
-                {"label": "dev", "commit": self.new},
-                {"label": "v1.0.0", "commit": self.old},
+                {"kind": "branch", "label": "dev", "commit": self.new},
+                {"kind": "tag", "label": "v1.0.0", "commit": self.old},
             ],
         }
 
@@ -84,7 +83,8 @@ class AssemblyTest(unittest.TestCase):
     def test_discovery_peels_tags_and_sorts_releases_numerically(self):
         git(self.repo, "update-ref", "refs/heads/dev", self.new)
         git(self.repo, "update-ref", "refs/heads/main", self.old)
-        for tag in ["v1.9.0", "v1.0.0-rc.1", "v1.0", "v1.02.0", "private"]:
+        git(self.repo, "update-ref", "refs/heads/feature/draft", self.new)
+        for tag in ["v1.9.0", "v1.0.0-rc.1", "preview/docs", "custom"]:
             git(self.repo, "tag", tag, self.old)
         git(
             self.repo,
@@ -102,9 +102,13 @@ class AssemblyTest(unittest.TestCase):
         self.assertEqual(
             discover(self.project, self.repo),
             [
-                {"label": "v1.10.0", "commit": self.new},
-                {"label": "v1.9.0", "commit": self.old},
-                {"label": "dev", "commit": self.new},
+                {"kind": "tag", "label": "v1.10.0", "commit": self.new},
+                {"kind": "tag", "label": "v1.9.0", "commit": self.old},
+                {"kind": "branch", "label": "main", "commit": self.old},
+                {"kind": "branch", "label": "dev", "commit": self.new},
+                {"kind": "tag", "label": "custom", "commit": self.old},
+                {"kind": "tag", "label": "preview/docs", "commit": self.old},
+                {"kind": "tag", "label": "v1.0.0-rc.1", "commit": self.old},
             ],
         )
 
@@ -136,3 +140,42 @@ class AssemblyTest(unittest.TestCase):
             tenon_link(self.new, releases, host),
             f"https://github.com/Echo-As-Record/tenon-host/tree/{self.new}/docs",
         )
+
+    def test_main_without_guide_does_not_copy_dev(self):
+        self.project["pages"]["intro"] = "new-guide.md"
+        (self.repo / "new-guide.md").write_text("# New guide\n")
+        head = self.record("2.0.0", "# New\n")
+        git(self.repo, "update-ref", "refs/heads/main", self.old)
+        git(self.repo, "update-ref", "refs/heads/dev", head)
+        git(self.repo, "tag", "old", self.old)
+        self.project["editions"] = discover(self.project, self.repo)
+        published = self.collect()["example"]
+        self.assertEqual([v["path"] for v in published], ["example/dev/"])
+
+    def test_tag_named_like_a_branch_cannot_follow_its_tip(self):
+        git(self.repo, "update-ref", "refs/heads/dev", self.new)
+        git(self.repo, "update-ref", "refs/heads/main", self.new)
+        git(self.repo, "update-ref", "refs/heads/docs/draft", self.new)
+        git(self.repo, "tag", "main", self.old)
+        self.project["editions"] = discover(self.project, self.repo)
+        published = self.collect()["example"]
+        self.assertEqual(
+            [(v["path"], v["commit"]) for v in published],
+            [
+                ("example/main/", self.new),
+                ("example/dev/", self.new),
+                ("example/tags/main/", self.old),
+            ],
+        )
+
+    def test_only_the_two_branches_are_accepted_in_build_plans(self):
+        self.project["editions"][0]["label"] = "feature"
+        with self.assertRaisesRegex(ValueError, "Unsupported ref"):
+            self.collect()
+
+    def test_special_tag_paths_are_safe_and_distinct(self):
+        names = ["组件/初版", "preview/v1", "dev", "v1.0.0-rc.1", "foo#bar"]
+        paths = {ref_path({"kind": "tag", "label": n}) for n in names}
+        self.assertEqual(len(paths), len(names))
+        for path in paths:
+            self.assertRegex(path, r"^tags/(encoded/)?[A-Za-z0-9._-]+$")

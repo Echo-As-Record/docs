@@ -1,6 +1,7 @@
 """Assemble reviewed Git snapshots. Never load config or run a build from a source repo."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+BRANCHES = ("main", "dev")
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
 
@@ -31,28 +33,57 @@ def upstream(project):
 
 
 def discover(project, local=None):
-    """Resolve each ref once. Annotated tags need the peeled commit, not the tag object."""
-    branch = slug(project["branch"])
+    """Only follow main/dev tips and the commits named by tags, never other heads."""
     remote = str(local.resolve()) if local else upstream(project) + ".git"
+    heads = [f"refs/heads/{name}" for name in BRANCHES]
     lines = subprocess.check_output(
-        ["git", "ls-remote", remote, f"refs/heads/{branch}", "refs/tags/v*"],
-        encoding="utf-8",
+        ["git", "ls-remote", remote, *heads, "refs/tags/*"], encoding="utf-8"
     )
-    refs = {ref: sha for sha, ref in (line.split() for line in lines.splitlines())}
-    head = refs.get(f"refs/heads/{branch}")
-    if not head:
-        raise ValueError(f"Missing {branch} in {remote}")
-    tags = []
+    refs = {
+        ref: sha
+        for sha, ref in (
+            line.split("\t", 1) for line in lines.rstrip("\n").split("\n") if line
+        )
+    }
+    if "refs/heads/dev" not in refs:
+        raise ValueError(f"Missing dev in {remote}")
+    branches = [
+        {"kind": "branch", "label": name, "commit": refs[ref]}
+        for name, ref in zip(BRANCHES, heads)
+        if ref in refs
+    ]
+    releases, tags = [], []
     for ref, sha in refs.items():
-        label = ref.removeprefix("refs/tags/")
-        match = VERSION.fullmatch(label)
+        if not ref.startswith("refs/tags/") or ref.endswith("^{}"):
+            continue
+        name = ref.removeprefix("refs/tags/")
+        # Annotated tags have a separate peeled object in ls-remote.
+        tag = {"kind": "tag", "label": name, "commit": refs.get(ref + "^{}", sha)}
+        match = VERSION.fullmatch(name)
         if match:
-            tags.append(
-                (tuple(map(int, match.groups())), label, refs.get(ref + "^{}", sha))
-            )
-    return [
-        {"label": label, "commit": sha} for _, label, sha in sorted(tags, reverse=True)
-    ] + [{"label": branch, "commit": head}]
+            releases.append((tuple(map(int, match.groups())), tag))
+        else:
+            tags.append(tag)
+    return (
+        [tag for _, tag in sorted(releases, reverse=True)]
+        + branches
+        + sorted(tags, key=lambda tag: tag["label"])
+    )
+
+
+def ref_path(edition):
+    """Preserve old release URLs and never use arbitrary Git names as paths."""
+    name = edition["label"]
+    kind = edition.get("kind")
+    if kind == "branch" and name in BRANCHES:
+        return name
+    if kind != "tag" or not name:
+        raise ValueError(f"Unsupported ref: {kind} {name}")
+    if VERSION.fullmatch(name):
+        return slug(name)
+    if re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}", name):
+        return "tags/" + name
+    return "tags/encoded/" + hashlib.sha256(name.encode()).hexdigest()
 
 
 def resolve(sources, repos=None):
@@ -68,6 +99,8 @@ def resolve(sources, repos=None):
 def snapshot(repo, project, edition, source):
     commit = edition["commit"]
     if git(repo, "cat-file", "-t", commit).strip() != "commit":
+        if edition["kind"] == "tag":
+            return None
         raise ValueError("Expected a commit object")
 
     def read(path):
@@ -79,10 +112,10 @@ def snapshot(repo, project, edition, source):
         return git(repo, "cat-file", "blob", f"{commit}:{path}")
 
     manifest, section = project["version_field"].split(":")
-    release = VERSION.fullmatch(edition["label"])
+    release = edition["kind"] == "tag" and VERSION.fullmatch(edition["label"])
     paths = project["pages"]
-    if release:
-        # Old releases may predate public guides. Do not backfill them from dev.
+    if edition["kind"] == "tag" or edition["label"] == "main":
+        # Older snapshots can predate the public guides. Never backfill from dev.
         files = set(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines())
         if manifest not in files or paths.get("intro") not in files:
             return None
@@ -121,6 +154,7 @@ def snapshot(repo, project, edition, source):
         raise ValueError("Empty edition")
     return {
         "name": project["name"],
+        "kind": edition["kind"],
         "label": edition["label"],
         "version": version,
         "commit": commit,
@@ -139,9 +173,7 @@ def assemble(sources, work, repos):
             repo.mkdir(parents=True)
             git(repo, "init", "-q", "--bare")
         for edition in project["editions"]:
-            label = slug(edition["label"])
-            if label != project["branch"] and not VERSION.fullmatch(label):
-                raise ValueError(f"Not a supported release: {label}")
+            directory = ref_path(edition)
             if not SHA.fullmatch(edition["commit"]):
                 raise ValueError("Expected a full commit SHA")
             if not repos:
@@ -155,14 +187,14 @@ def assemble(sources, work, repos):
                     url,
                     edition["commit"],
                 )
-            item = snapshot(repo, project, edition, work / key / label)
+            item = snapshot(repo, project, edition, work / key / directory)
             if item is None:
                 print(
-                    f"Skipping {key}/{label}: no matching manifest and public guide",
+                    f"Skipping {key}/{directory}: no matching manifest and public guide",
                     file=sys.stderr,
                 )
                 continue
-            item["path"] = f"{key}/{label}/"
+            item["path"] = f"{key}/{directory}/"
             versions.append(item)
         if not versions:
             raise ValueError(f"No versions for {key}")
@@ -220,7 +252,15 @@ def build(output, repos, base, plan=None):
         refs = plan["projects"]
         for name, project in sources.items():
             project["editions"] = refs[name]
-            if not any(v["label"] == project["branch"] for v in refs[name]):
+            # Plans exported before branch/tag grouping used only dev and vX.Y.Z.
+            for ref in refs[name]:
+                if "kind" not in ref and VERSION.fullmatch(ref["label"]):
+                    ref["kind"] = "tag"
+                elif "kind" not in ref and ref["label"] == "dev":
+                    ref["kind"] = "branch"
+            if not any(
+                v.get("kind") == "branch" and v["label"] == "dev" for v in refs[name]
+            ):
                 raise ValueError(f"Missing development snapshot: {name}")
         catalog = assemble(sources, work, repos)
         home = work / "home"
@@ -249,7 +289,15 @@ def build(output, repos, base, plan=None):
                         "output": str(work / "dist"),
                         "projects": [] if current else projects,
                         "current": current,
-                        "versions": versions,
+                        "versions": [
+                            {
+                                "kind": v["kind"],
+                                "label": v["label"],
+                                "path": v["path"],
+                                "pages": list(v["pages"]),
+                            }
+                            for v in versions
+                        ],
                     }
                 ),
                 encoding="utf-8",
