@@ -7,7 +7,7 @@ const { source, output, current, projects, versions, base } = JSON.parse(
 )
 const prefix = current?.path ?? ''
 const pages = Object.entries<{ file: string; title: string }>(current?.pages ?? {})
-const routes = new Map(pages.filter(([, page]) => page.file).map(([key, page]) => [page.file, key]))
+const routes = new Map(pages.map(([key, page]) => [page.file, key]))
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -50,6 +50,11 @@ export default defineConfig({
     },
     config(md) {
       if (!current) return
+      // The local overview is a Vue template. Upstream articles are plain Markdown.
+      md.core.ruler.before('block', 'plain-articles', ({ env }) => {
+        const key = basename(env.relativePath || env.path || '', '.md')
+        md.options.html = key === 'index'
+      })
       // Rewrite parsed links, never code samples. Unlisted files stay on GitHub.
       md.core.ruler.after('inline', 'source-links', ({ tokens, env }) => {
         const key = basename(env.relativePath || env.path || '', '.md')

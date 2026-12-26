@@ -5,7 +5,7 @@ const { theme } = useData()
 
 # 开发者指南
 
-`dev` 表示当前软件的开发快照，不代表已发布的稳定版本或在线实例的运行版本。每篇文章上方可以查看对应的源文件。
+当前阅读的是 **{{ theme.current.name }} · {{ theme.current.label }}**。`dev` 是开发快照，`v` 开头的是相应软件的发行标签。页面上方可以核对来源提交；软件版本不代表在线实例的部署状态。
 
 <ul>
   <li v-for="(article, key) in theme.current.pages" :key="key">

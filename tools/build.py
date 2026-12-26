@@ -6,11 +6,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+SHA = re.compile(r"[0-9a-f]{40}")
 
 
 def slug(value):
@@ -21,6 +24,45 @@ def slug(value):
 
 def git(repo, *args):
     return subprocess.check_output(["git", "-C", repo, *args], encoding="utf-8")
+
+
+def upstream(project):
+    return "https://github.com/Echo-As-Record/" + slug(project["repository"])
+
+
+def discover(project, local=None):
+    """Resolve each ref once. Annotated tags need the peeled commit, not the tag object."""
+    branch = slug(project["branch"])
+    remote = str(local.resolve()) if local else upstream(project) + ".git"
+    lines = subprocess.check_output(
+        ["git", "ls-remote", remote, f"refs/heads/{branch}", "refs/tags/v*"],
+        encoding="utf-8",
+    )
+    refs = {ref: sha for sha, ref in (line.split() for line in lines.splitlines())}
+    head = refs.get(f"refs/heads/{branch}")
+    if not head:
+        raise ValueError(f"Missing {branch} in {remote}")
+    tags = []
+    for ref, sha in refs.items():
+        label = ref.removeprefix("refs/tags/")
+        match = VERSION.fullmatch(label)
+        if match:
+            tags.append(
+                (tuple(map(int, match.groups())), label, refs.get(ref + "^{}", sha))
+            )
+    return [
+        {"label": label, "commit": sha} for _, label, sha in sorted(tags, reverse=True)
+    ] + [{"label": branch, "commit": head}]
+
+
+def resolve(sources, repos=None):
+    return {
+        "site": os.environ.get("GITHUB_SHA"),
+        "projects": {
+            name: discover(project, repos / slug(name) if repos else None)
+            for name, project in sources.items()
+        },
+    }
 
 
 def snapshot(repo, project, edition, source):
@@ -37,44 +79,54 @@ def snapshot(repo, project, edition, source):
         return git(repo, "cat-file", "blob", f"{commit}:{path}")
 
     manifest, section = project["version_field"].split(":")
-    version = tomllib.loads(read(manifest))[section]["version"]
+    release = VERSION.fullmatch(edition["label"])
+    paths = project["pages"]
+    if release:
+        # Old releases may predate public guides. Do not backfill them from dev.
+        files = set(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines())
+        if manifest not in files or paths.get("intro") not in files:
+            return None
+        paths = {key: path for key, path in paths.items() if path in files}
+    metadata = tomllib.loads(read(manifest))
+    version = metadata[section]["version"]
+    if release and version != edition["label"][1:]:
+        return None
+    dependency = None
+    if project["repository"] == "Echo-As-Record":
+        sdk = metadata["tool"]["uv"]["sources"]["tenon-module-sdk"]
+        if sdk.get(
+            "git"
+        ) != "https://github.com/Echo-As-Record/tenon-host.git" or not SHA.fullmatch(
+            sdk.get("rev", "")
+        ):
+            raise ValueError("Cannot determine the exact Tenon revision for Ear")
+        dependency = sdk["rev"]
     pages = {}
     seen = set()
     source.mkdir(parents=True)
-    for key, path in edition.get("pages", project["pages"]).items():
+    for key, path in paths.items():
         if slug(key) in ("404", "index") or not path.endswith(".md") or path in seen:
             raise ValueError(path)
         seen.add(path)
         text = read(path)
         title = text.split("\n", 1)[0]
         if not title.startswith("# ") or re.search(
-            r"(?im)^\s*(?:<<<|:::|<!--\s*@include)|<(?:script|style|template)\b", text
+            r"(?im)^\s*(?:<<<|:::)|<!--\s*@include|<(?:script|style|template)\b|\{\{",
+            text,
         ):
             raise ValueError(f"Expected plain Markdown starting with a title: {path}")
         pages[key] = {"file": path, "title": title[2:].strip()}
         (source / f"{key}.md").write_text(text, encoding="utf-8")
     if not pages:
         raise ValueError("Empty edition")
-    # Keep the original Ear tutorials available on the development snapshot until D3.
-    if edition["label"] == "dev" and project.get("guides"):
-        guides = {}
-        for key, path in project["guides"].items():
-            if slug(key) in pages or key in ("404", "index"):
-                raise ValueError(f"Conflicting guide: {key}")
-            file = (ROOT / path).resolve(strict=True)
-            if not file.is_relative_to(ROOT / "docs") or file.suffix != ".md":
-                raise ValueError(path)
-            title = file.read_text(encoding="utf-8").splitlines()[0].removeprefix("# ")
-            guides[key] = {"guide": path, "title": title}
-            shutil.copyfile(file, source / f"{key}.md")
-        pages = guides | pages
     return {
         "name": project["name"],
         "label": edition["label"],
         "version": version,
         "commit": commit,
         "pages": pages,
-        "repo": "https://github.com/Echo-As-Record/" + slug(project["repository"]),
+        "repo": upstream(project),
+        "tenon": dependency,
     }
 
 
@@ -88,10 +140,12 @@ def assemble(sources, work, repos):
             git(repo, "init", "-q", "--bare")
         for edition in project["editions"]:
             label = slug(edition["label"])
-            if not re.fullmatch(r"[0-9a-f]{40}", edition["commit"]):
+            if label != project["branch"] and not VERSION.fullmatch(label):
+                raise ValueError(f"Not a supported release: {label}")
+            if not SHA.fullmatch(edition["commit"]):
                 raise ValueError("Expected a full commit SHA")
             if not repos:
-                url = f"https://github.com/Echo-As-Record/{slug(project['repository'])}.git"
+                url = upstream(project) + ".git"
                 git(
                     repo,
                     "fetch",
@@ -102,11 +156,27 @@ def assemble(sources, work, repos):
                     edition["commit"],
                 )
             item = snapshot(repo, project, edition, work / key / label)
+            if item is None:
+                print(
+                    f"Skipping {key}/{label}: no matching manifest and public guide",
+                    file=sys.stderr,
+                )
+                continue
             item["path"] = f"{key}/{label}/"
             versions.append(item)
         if not versions:
             raise ValueError(f"No versions for {key}")
+    for ear in catalog.get("ear", []):
+        ear["tenonLink"] = tenon_link(ear["tenon"], catalog["tenon"], sources["tenon"])
     return catalog
+
+
+def tenon_link(revision, editions, project):
+    # Neither the service version nor the host SemVer identifies a source tree.
+    for edition in editions:
+        if edition["commit"] == revision:
+            return edition["path"]
+    return f"{upstream(project)}/tree/{revision}/docs"
 
 
 def redirect_legacy(dist, base):
@@ -136,7 +206,7 @@ def redirect_legacy(dist, base):
                 )
 
 
-def build(output, repos, base):
+def build(output, repos, base, plan=None):
     if not re.fullmatch(r"/(?:[a-zA-Z0-9_-]+/)*", base):
         raise ValueError("Use a base path like /docs/")
     if output.exists():
@@ -145,6 +215,13 @@ def build(output, repos, base):
         work = Path(tmp)
         with (ROOT / "sources.toml").open("rb") as stream:
             sources = tomllib.load(stream)
+        if plan is None:
+            plan = resolve(sources, repos)
+        refs = plan["projects"]
+        for name, project in sources.items():
+            project["editions"] = refs[name]
+            if not any(v["label"] == project["branch"] for v in refs[name]):
+                raise ValueError(f"Missing development snapshot: {name}")
         catalog = assemble(sources, work, repos)
         home = work / "home"
         home.mkdir()
@@ -191,15 +268,33 @@ def build(output, repos, base):
                 shutil.copyfile(ROOT / "site/project.md", src / "index.md")
                 render(src, item, versions)
         redirect_legacy(work / "dist", base)
+        (work / "dist/sources.json").write_text(
+            json.dumps(plan, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+        )
         shutil.copytree(work / "dist", output)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--resolve", action="store_true", help="Write a build plan, without rendering"
+    )
+    mode.add_argument(
+        "--plan", type=Path, help="Use the exact revisions resolved earlier"
+    )
     parser.add_argument(
         "--repos", type=Path, help="Local Git repositories under tenon/ and ear/"
     )
     parser.add_argument("--base", default="/")
     args = parser.parse_args()
-    build(args.output, args.repos, args.base)
+    if args.resolve:
+        with (ROOT / "sources.toml").open("rb") as stream:
+            refs = resolve(tomllib.load(stream), args.repos)
+        with args.output.open("x", encoding="utf-8") as stream:
+            json.dump(refs, stream, sort_keys=True, indent=2)
+            stream.write("\n")
+    else:
+        plan = json.loads(args.plan.read_text(encoding="utf-8")) if args.plan else None
+        build(args.output, args.repos, args.base, plan)

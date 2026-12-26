@@ -7,10 +7,10 @@ const { Layout } = DefaultTheme
 const { theme, page } = useData()
 const { current, versions, siteRoot } = theme.value
 const key = computed(() => page.value.relativePath.replace(/\.md$/, ''))
+const dependency = current?.tenonLink
+const tenonURL = dependency?.startsWith('https://') ? dependency : siteRoot + dependency
 const origin = computed(() => {
-  const article = current.pages[key.value]
-  if (article?.guide) return `https://github.com/Echo-As-Record/docs/blob/main/${article.guide}`
-  const file = article?.file
+  const file = current.pages[key.value]?.file
   return file ? `${current.repo}/blob/${current.commit}/${file}` : `${current.repo}/tree/${current.commit}`
 })
 function switchVersion(event) {
@@ -32,7 +32,8 @@ function switchVersion(event) {
     <template v-if="current" #doc-before>
       <div class="revision">
         <span>{{ current.name }} {{ current.version }} · {{ current.label }}</span>
-        <a :href="origin" target="_blank" rel="noopener">{{ current.pages[key]?.guide ? '教程原文' : '查看源码 · ' + current.commit.slice(0,7) }} ↗</a>
+        <a :href="origin" target="_blank" rel="noopener">查看源码 · {{ current.commit.slice(0,7) }} ↗</a>
+        <a v-if="dependency" :href="tenonURL" target="_self">配套 Tenon · {{ current.tenon.slice(0,7) }} ↗</a>
       </div>
     </template>
   </Layout>

@@ -1,10 +1,10 @@
-# 每个项目的首个版本是默认入口。只收录下列受审文件，不递归发布整个 docs/。
+# 首选最新正式版本，无可用标签时进入 dev。仅装配列出的 Markdown。
 [tenon]
 name = "Tenon"
 summary = "构建本地模块化软件，理解包与服务、进程生命周期和双向 RPC。"
 repository = "tenon-host"
 version_field = "Cargo.toml:package"
-editions = [{ label = "dev", commit = "7cac26fde5653e55289324d4e6bfa87520000036" }]
+branch = "dev"
 
 [tenon.pages]
 intro = "docs/developer/README.md"
@@ -21,19 +21,19 @@ name = "Ear Core"
 summary = "为 Ear 编写处理器和应用，了解记录、用户授权与设置。"
 repository = "Echo-As-Record"
 version_field = "pyproject.toml:project"
-editions = [{ label = "dev", commit = "2932cb316a3a4157d30d8066cd13e9b9d059af41" }]
-
-# D3 前保留当前软件快照配套的站内教程，独立标注来源。
-[ear.guides]
-start = "docs/ear/start.md"
-processor = "docs/ear/processor.md"
-apps = "docs/ear/apps.md"
-settings = "docs/ear/settings.md"
-check = "docs/ear/check.md"
-versions = "docs/versions.md"
+branch = "dev"
 
 [ear.pages]
+intro = "docs/developer/README.md"
+start = "docs/developer/getting-started.md"
+processor = "docs/developer/processor.md"
+apps = "docs/developer/app.md"
+ui = "docs/developer/ui.md"
+settings = "docs/developer/settings.md"
+check = "docs/developer/testing.md"
+versions = "docs/developer/versions.md"
 services = "docs/development/role-services.md"
 tasks = "docs/development/live-tasks.md"
 app-api = "docs/development/apps.md"
 access = "docs/development/dev0-2.md"
+delivery = "docs/development/tenon.md"

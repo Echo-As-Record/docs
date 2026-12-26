@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.build import assemble, build, git
+from tools.build import assemble, build, discover, git, tenon_link
 
 
 class AssemblyTest(unittest.TestCase):
@@ -20,6 +20,7 @@ class AssemblyTest(unittest.TestCase):
         (self.repo / "guide.md").write_text("# Not committed\n")
         self.project = {
             "name": "Example",
+            "branch": "dev",
             "repository": "example",
             "version_field": "Cargo.toml:package",
             "pages": {"intro": "guide.md"},
@@ -80,9 +81,58 @@ class AssemblyTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             build(self.root, None, "/docs/")
 
-    def test_transition_guides_are_only_in_dev_and_have_distinct_origins(self):
-        self.project["guides"] = {"start": "docs/ear/start.md"}
-        latest, previous = self.collect()["example"]
-        self.assertEqual(latest["pages"]["start"]["guide"], "docs/ear/start.md")
-        self.assertNotIn("file", latest["pages"]["start"])
-        self.assertNotIn("start", previous["pages"])
+    def test_discovery_peels_tags_and_sorts_releases_numerically(self):
+        git(self.repo, "update-ref", "refs/heads/dev", self.new)
+        git(self.repo, "update-ref", "refs/heads/main", self.old)
+        for tag in ["v1.9.0", "v1.0.0-rc.1", "v1.0", "v1.02.0", "private"]:
+            git(self.repo, "tag", tag, self.old)
+        git(
+            self.repo,
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "tag",
+            "-a",
+            "v1.10.0",
+            self.new,
+            "-m",
+            "release",
+        )
+        self.assertEqual(
+            discover(self.project, self.repo),
+            [
+                {"label": "v1.10.0", "commit": self.new},
+                {"label": "v1.9.0", "commit": self.old},
+                {"label": "dev", "commit": self.new},
+            ],
+        )
+
+    def test_snapshot_is_unchanged_if_dev_moves_after_discovery(self):
+        git(self.repo, "update-ref", "refs/heads/dev", self.old)
+        self.project["editions"] = discover(self.project, self.repo)
+        git(self.repo, "update-ref", "refs/heads/dev", self.new)
+        self.assertEqual(self.collect()["example"][0]["commit"], self.old)
+
+    def test_no_branch_or_mismatched_release(self):
+        with self.assertRaisesRegex(ValueError, "Missing dev"):
+            discover(self.project, self.repo)
+        self.project["editions"][1]["label"] = "v1.0.9"
+        self.assertEqual([v["label"] for v in self.collect()["example"]], ["dev"])
+
+    def test_old_tag_never_inherits_new_articles(self):
+        (self.repo / "advanced.md").write_text("# More\n")
+        self.project["pages"]["more"] = "advanced.md"
+        self.project["editions"][0]["commit"] = self.record("1.1.0", "# Current\n")
+        latest, old = self.collect()["example"]
+        self.assertIn("more", latest["pages"])
+        self.assertNotIn("more", old["pages"])
+
+    def test_dependency_uses_exact_revision_or_fixed_source(self):
+        host = {"repository": "tenon-host"}
+        releases = [{"commit": self.old, "path": "tenon/v1.0.0/"}]
+        self.assertEqual(tenon_link(self.old, releases, host), "tenon/v1.0.0/")
+        self.assertEqual(
+            tenon_link(self.new, releases, host),
+            f"https://github.com/Echo-As-Record/tenon-host/tree/{self.new}/docs",
+        )
