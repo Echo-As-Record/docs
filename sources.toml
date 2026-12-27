@@ -14,6 +14,7 @@ runtime = "docs/architecture/runtime.md"
 configuration = "docs/developer/configuration.md"
 delivery = "docs/developer/delivery.md"
 protocol = "docs/protocol/README.md"
+pipe = "docs/protocol/pipe.md"
 
 [eupho]
 name = "Eupho Core"
