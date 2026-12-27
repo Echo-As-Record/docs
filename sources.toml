@@ -15,13 +15,13 @@ configuration = "docs/developer/configuration.md"
 delivery = "docs/developer/delivery.md"
 protocol = "docs/protocol/README.md"
 
-[ear]
-name = "Ear Core"
-summary = "为 Ear 编写处理器和应用，了解记录、用户授权与设置。"
-repository = "Echo-As-Record"
+[eupho]
+name = "Eupho Core"
+summary = "为 Eupho 编写处理器和应用，了解记录、用户授权与设置。"
+repository = "eupho-server"
 version_field = "pyproject.toml:project"
 
-[ear.pages]
+[eupho.pages]
 intro = "docs/developer/README.md"
 start = "docs/developer/getting-started.md"
 processor = "docs/developer/processor.md"
