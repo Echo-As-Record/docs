@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { basename, posix } from 'node:path'
 import { defineConfig } from 'vitepress'
 
-const { source, output, current, projects, versions, base, siteRepo, legacyRepos } = JSON.parse(
+const { source, output, current, projects, versions, base, siteRepo } = JSON.parse(
   readFileSync(process.env.SITE_BUILD!, 'utf8')
 )
 const prefix = current?.path ?? ''
@@ -65,13 +65,7 @@ export default defineConfig({
             if (link.type !== 'link_open' && link.type !== 'image') continue
             const attr = link.type === 'image' ? 'src' : 'href'
             const url = link.attrGet(attr)
-            if (!url) continue
-            const repo = url.match(/^https:\/\/github\.com\/[^/?#]+\/[^/?#]+/)?.[0]
-            if (repo && legacyRepos[repo]) {
-              link.attrSet(attr, legacyRepos[repo] + url.slice(repo.length))
-              continue
-            }
-            if (/^(?:[a-z]+:|\/|#)/i.test(url)) continue
+            if (!url || /^(?:[a-z]+:|\/|#)/i.test(url)) continue
             const [target] = url.split(/[?#]/)
             const path = posix.join(posix.dirname(file), decodeURI(target))
             if (path.startsWith('../')) throw Error(`Link outside ${file}: ${url}`)

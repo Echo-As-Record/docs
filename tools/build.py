@@ -15,9 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Only this reviewed login selects upstream repositories, even in fork builds.
 GITHUB_OWNER = "eupho-project"
-# Recognize historical pins and article links. Never fetch from this alias.
-LEGACY_ORG = "https://github.com/Echo-As-Record"
-LEGACY_TENON_GIT = f"{LEGACY_ORG}/tenon-host.git"
 BRANCHES = ("main", "dev")
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -138,7 +135,7 @@ def snapshot(repo, project, edition, source, *, tenon):
         sdk = metadata["tool"]["uv"]["sources"]["tenon-module-sdk"]
         dependency = sdk.get("rev")
         if (
-            sdk.get("git") not in (upstream(tenon) + ".git", LEGACY_TENON_GIT)
+            sdk.get("git") != upstream(tenon) + ".git"
             or not isinstance(dependency, str)
             or not SHA.fullmatch(dependency)
         ):
@@ -228,8 +225,8 @@ def tenon_link(revision, editions, project):
     return f"{upstream(project)}/tree/{revision}/docs"
 
 
-def redirect_legacy(dist, base, editions):
-    """Keep both early deployments and all published versioned Ear bookmarks."""
+def write_redirects(dist, base, eupho_default):
+    """Route the project entry to its default and keep early standalone URLs."""
 
     def page(route):
         if not route or route.endswith("/"):
@@ -248,26 +245,14 @@ def redirect_legacy(dist, base, editions):
                 f'<a href="{base}{new}">打开新地址</a>'
             )
 
-    redirect("eupho/", editions[0]["path"])
-    redirect("ear/", editions[0]["path"])
-    for edition in editions:
-        new = edition["path"]
-        old = "ear/" + new.removeprefix("eupho/")
-        redirect(old, new)
-        for key in edition["pages"]:
-            redirect(f"{old}{key}.html", f"{new}{key}.html")
-
+    redirect("eupho/", eupho_default)
     redirect("dev/", "")
-    redirect("dev/ear/", "eupho/dev/")
     routes = {
         "versions.html": "eupho/dev/versions.html",
         "tenon/start.html": "tenon/dev/start.html",
         "tenon/package.html": "tenon/dev/model.html",
         "tenon/rpc.html": "tenon/dev/protocol.html",
     }
-    dev = next(v for v in editions if v["path"] == "eupho/dev/")
-    for key in dev["pages"]:
-        routes[f"ear/{key}.html"] = f"eupho/dev/{key}.html"
     for old, new in routes.items():
         redirect(old, new)
         redirect("dev/" + old, new)
@@ -285,16 +270,10 @@ def build(output, repos, base, plan=None):
         if plan is None:
             plan = resolve(sources, repos)
         refs = plan["projects"]
-        if "eupho" not in refs and "ear" in refs:
-            refs["eupho"] = refs.pop("ear")  # Replay a previously reviewed plan.
+        if refs.keys() != sources.keys():
+            raise ValueError("Build plan projects must match sources.toml")
         for name, project in sources.items():
             project["editions"] = refs[name]
-            # Plans exported before branch/tag grouping used only dev and vX.Y.Z.
-            for ref in refs[name]:
-                if "kind" not in ref and VERSION.fullmatch(ref["label"]):
-                    ref["kind"] = "tag"
-                elif "kind" not in ref and ref["label"] == "dev":
-                    ref["kind"] = "branch"
             if not any(
                 v.get("kind") == "branch" and v["label"] == "dev" for v in refs[name]
             ):
@@ -317,21 +296,12 @@ def build(output, repos, base, plan=None):
                 }
             )
 
-        legacy_repos = {
-            f"{LEGACY_ORG}/Echo-As-Record": upstream(sources["eupho"]),
-            f"{LEGACY_ORG}/tenon-host": upstream(sources["tenon"]),
-            f"{LEGACY_ORG}/ear-package-template": github_repo("eupho-package-template"),
-            f"{LEGACY_ORG}/ear-speech": github_repo("eupho-audio"),
-            f"{LEGACY_ORG}/docs": github_repo("docs"),
-        }
-
         def render(source, current, versions):
             config.write_text(
                 json.dumps(
                     {
                         "base": base,
                         "siteRepo": github_repo("docs"),
-                        "legacyRepos": legacy_repos,
                         "source": str(source),
                         "output": str(work / "dist"),
                         "projects": [] if current else projects,
@@ -362,7 +332,7 @@ def build(output, repos, base, plan=None):
                 src = work / item["path"]
                 shutil.copyfile(ROOT / "site/project.md", src / "index.md")
                 render(src, item, versions)
-        redirect_legacy(work / "dist", base, catalog["eupho"])
+        write_redirects(work / "dist", base, catalog["eupho"][0]["path"])
         (work / "dist/sources.json").write_text(
             json.dumps(plan, sort_keys=True, indent=2) + "\n", encoding="utf-8"
         )

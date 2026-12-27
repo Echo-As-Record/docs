@@ -17,7 +17,7 @@
 
 ## 发布与版本
 
-- 站点只从 `main` 发布，也能手动运行 `Publish docs`。PR 和 fork 只检查。`/docs/eupho/` 进入默认版本；旧的 `/docs/ear/`、各版本及文章和早期 `/docs/dev/` 入口保留查询参数和锚点跳转。
+- 站点只从 `main` 发布，也能手动运行 `Publish docs`。PR 和 fork 只检查。`/docs/eupho/` 进入默认版本。早期 `/docs/dev/`、版本说明和 Tenon 教程入口仍可用，跳转时保留查询参数和锚点。
 - GitHub Actions 每小时第 23 分钟检查两个公开上游的 `main`、`dev` 和 Git 标签。仅当当前站点的 `sources.json` 与本轮完整提交号及本站修订一致时跳过安装、构建和部署。首次发布或无法取得清单时正常构建。每轮只解析一次，构建不再追随移动的分支。无需向上游分发跨仓库写入凭据。实际执行时间取决于 GitHub 排队情况。
 - 只读取 `main`、`dev` 两个分支和标签指向的提交。打标不意味着收录相应功能分支的最新内容。支持轻量标签、附注标签、预发布和自定义标签。不要移动或删除已发布的标签。
 - `dev` 必须具备全部配置页面。`main` 或标签没有软件清单或公开指南入口时，不从其他版本补文章。分支标为“暂无文档”，不可用的标签不列入菜单。切换时优先保留当前文章和章节，缺页则进入目标版本概览。
@@ -25,7 +25,7 @@
 - Eupho 的配套 Tenon 链接取自该版本 `pyproject.toml` 的 `tenon-module-sdk.rev`。只有完整提交一致才跳到站内对应版本，否则打开该提交的 GitHub 文档，不按版本号猜测。站内相对链接指向同版文章，未收录的文件指向该源码提交。
 - 仅信任配置的两个上游及其发布者。格式检查不是安全沙箱。部署任务单独拥有 Pages 写权限；抓取、校验或构建失败不会覆盖现有站点。`sources.json` 记录构建输入，包括发现但不符合收录条件的标签，实际版本以站内列表为准。
 
-GitHub 组织为 [Eupho](https://github.com/eupho-project)。构建只使用 [装配器](tools/build.py) 的 `GITHUB_OWNER` 选择上游和生成 GitHub 链接，工作流的仓库所有者只用于定位当前 Pages 清单。旧版 Tenon SDK 的 Git 地址只用于识别历史清单，仍须提供完整的 40 位提交号，不从旧地址抓取源码。历史文章中指向已迁移仓库的链接按白名单更新目标，保留原路径、修订和代码示例。
+GitHub 组织为 [Eupho](https://github.com/eupho-project)。构建只使用 [装配器](tools/build.py) 的 `GITHUB_OWNER` 选择上游和生成 GitHub 链接，工作流的仓库所有者只用于定位当前 Pages 清单。Eupho 的 Tenon SDK 来源必须是 `https://github.com/eupho-project/tenon-host.git`，并指定完整的 40 位小写十六进制提交号。来源或提交号不符会中止构建。文章中的外部链接保持原样。
 
 ## 本地构建
 

@@ -13,10 +13,10 @@ from tools.build import (
     build,
     discover,
     git,
-    redirect_legacy,
     ref_path,
     tenon_link,
     upstream,
+    write_redirects,
 )
 
 
@@ -169,34 +169,37 @@ class AssemblyTest(unittest.TestCase):
         return assemble(sources, root / "work", root)["eupho"][0]
 
     @patch.dict(os.environ, GITHUB_REPOSITORY_OWNER="untrusted-fork")
-    def test_only_reviewed_upstreams_even_for_legacy_sdk_pins(self):
-        for owner in ("eupho-project", "Echo-As-Record"):
-            with self.subTest(owner=owner):
-                item = self.collect_eupho(
-                    f"https://github.com/{owner}/tenon-host.git", self.old
-                )
-                self.assertEqual(item["name"], "Eupho Core")
-                self.assertEqual(item["path"], "eupho/dev/")
-                self.assertEqual(
-                    item["repo"], "https://github.com/eupho-project/eupho-server"
-                )
-                self.assertEqual(
-                    item["tenonLink"],
-                    f"https://github.com/eupho-project/tenon-host/tree/{self.old}/docs",
-                )
+    def test_only_reviewed_upstreams_in_fork_builds(self):
+        item = self.collect_eupho(
+            "https://github.com/eupho-project/tenon-host.git", self.old
+        )
+        self.assertEqual(item["name"], "Eupho Core")
+        self.assertEqual(item["path"], "eupho/dev/")
+        self.assertEqual(item["repo"], "https://github.com/eupho-project/eupho-server")
+        self.assertEqual(
+            item["tenonLink"],
+            f"https://github.com/eupho-project/tenon-host/tree/{self.old}/docs",
+        )
 
-    def test_sdk_pin_requires_exact_url_and_full_revision(self):
-        host = upstream({"repository": "tenon-host"}) + ".git"
-        for url, revision in [
-            ("https://github.com/untrusted-fork/tenon-host.git", self.new),
-            (host + "/other", self.new),
-            (host, self.new[:12]),
-            (host, "dev"),
-            ("https://github.com/Echo-As-Record/tenon-host.git", "z" * 40),
+    @patch.dict(os.environ, GITHUB_REPOSITORY_OWNER="untrusted-fork")
+    def test_rejects_unofficial_sdk_sources_even_with_full_revision(self):
+        for url in [
+            "https://github.com/untrusted-fork/tenon-host.git",
+            "https://github.com/eupho-project/tenon-host-mirror.git",
+            "https://example.invalid/eupho-project/tenon-host.git",
+            "https://github.com/eupho-project/tenon-host.git/other",
+            "http://github.com/eupho-project/tenon-host.git",
         ]:
-            with self.subTest(url=url, revision=revision):
+            with self.subTest(url=url):
                 with self.assertRaisesRegex(ValueError, "exact Tenon revision"):
-                    self.collect_eupho(url, revision)
+                    self.collect_eupho(url, self.new)
+
+    def test_sdk_pin_requires_full_revision(self):
+        host = upstream({"repository": "tenon-host"}) + ".git"
+        for revision in [self.new[:12], "dev", "z" * 40]:
+            with self.subTest(revision=revision):
+                with self.assertRaisesRegex(ValueError, "exact Tenon revision"):
+                    self.collect_eupho(host, revision)
 
     def test_main_without_guide_does_not_copy_dev(self):
         self.project["pages"]["intro"] = "new-guide.md"
@@ -225,6 +228,16 @@ class AssemblyTest(unittest.TestCase):
             ],
         )
 
+    def test_build_plan_requires_configured_projects_and_explicit_ref_kind(self):
+        dev = {"label": "dev", "commit": self.new}
+        for projects, error in [
+            ({"tenon": [dev], "other": [dev]}, "projects"),
+            ({"tenon": [dev], "eupho": [dev]}, "Missing development snapshot"),
+        ]:
+            with self.subTest(projects=projects):
+                with self.assertRaisesRegex(ValueError, error):
+                    build(self.root / "out", self.root / "repos", "/", {"projects": projects})
+
     def test_only_the_two_branches_are_accepted_in_build_plans(self):
         self.project["editions"][0]["label"] = "feature"
         with self.assertRaisesRegex(ValueError, "Unsupported ref"):
@@ -239,34 +252,25 @@ class AssemblyTest(unittest.TestCase):
 
 
 class RedirectTest(unittest.TestCase):
-    def test_project_default_versioned_articles_and_early_sites(self):
+    def test_project_default_and_standalone_routes(self):
         dist = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (dist / "index.html").touch()
-        editions = [
-            {"path": "eupho/main/", "pages": ["intro"]},
-            {"path": "eupho/dev/", "pages": ["start", "apps", "versions"]},
-            {"path": "eupho/tags/rc/", "pages": ["apps"]},
-        ]
-        for edition in editions + [
-            {"path": "tenon/dev/", "pages": ["start", "model", "protocol"]}
-        ]:
-            folder = dist / edition["path"]
-            folder.mkdir(parents=True)
-            for page in ["index", *edition["pages"]]:
-                (folder / f"{page}.html").touch()
-        redirect_legacy(dist, "/docs/", editions)
+        for folder, pages in {
+            "eupho/main": ["index"],
+            "eupho/dev": ["versions"],
+            "tenon/dev": ["start", "model", "protocol"],
+        }.items():
+            (dist / folder).mkdir(parents=True)
+            for page in pages:
+                (dist / folder / f"{page}.html").touch()
+        write_redirects(dist, "/docs/", "eupho/main/")
         for old, new in {
             "eupho/index.html": "eupho/main/",
-            "ear/index.html": "eupho/main/",
-            "ear/dev/index.html": "eupho/dev/",
-            "ear/dev/apps.html": "eupho/dev/apps.html",
-            "ear/main/intro.html": "eupho/main/intro.html",
-            "ear/tags/rc/apps.html": "eupho/tags/rc/apps.html",
-            "ear/start.html": "eupho/dev/start.html",
             "versions.html": "eupho/dev/versions.html",
             "dev/index.html": "",
-            "dev/ear/start.html": "eupho/dev/start.html",
             "dev/versions.html": "eupho/dev/versions.html",
+            "tenon/start.html": "tenon/dev/start.html",
+            "tenon/package.html": "tenon/dev/model.html",
             "dev/tenon/rpc.html": "tenon/dev/protocol.html",
         }.items():
             with self.subTest(old=old):
@@ -274,4 +278,3 @@ class RedirectTest(unittest.TestCase):
                     f'location.replace("/docs/{new}"+location.search+location.hash)',
                     (dist / old).read_text(),
                 )
-        self.assertFalse((dist / "ear/main/apps.html").exists())
