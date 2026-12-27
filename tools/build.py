@@ -13,6 +13,11 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Only this reviewed login selects upstream repositories, even in fork builds.
+GITHUB_OWNER = "eupho-project"
+# Recognize historical pins and article links. Never fetch from this alias.
+LEGACY_ORG = "https://github.com/Echo-As-Record"
+LEGACY_TENON_GIT = f"{LEGACY_ORG}/tenon-host.git"
 BRANCHES = ("main", "dev")
 VERSION = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -28,8 +33,12 @@ def git(repo, *args):
     return subprocess.check_output(["git", "-C", repo, *args], encoding="utf-8")
 
 
+def github_repo(name):
+    return f"https://github.com/{GITHUB_OWNER}/{slug(name)}"
+
+
 def upstream(project):
-    return "https://github.com/Echo-As-Record/" + slug(project["repository"])
+    return github_repo(project["repository"])
 
 
 def discover(project, local=None):
@@ -96,7 +105,7 @@ def resolve(sources, repos=None):
     }
 
 
-def snapshot(repo, project, edition, source):
+def snapshot(repo, project, edition, source, *, tenon):
     commit = edition["commit"]
     if git(repo, "cat-file", "-t", commit).strip() != "commit":
         if edition["kind"] == "tag":
@@ -125,15 +134,15 @@ def snapshot(repo, project, edition, source):
     if release and version != edition["label"][1:]:
         return None
     dependency = None
-    if project["repository"] == "Echo-As-Record":
+    if tenon is not None:
         sdk = metadata["tool"]["uv"]["sources"]["tenon-module-sdk"]
-        if sdk.get(
-            "git"
-        ) != "https://github.com/Echo-As-Record/tenon-host.git" or not SHA.fullmatch(
-            sdk.get("rev", "")
+        dependency = sdk.get("rev")
+        if (
+            sdk.get("git") not in (upstream(tenon) + ".git", LEGACY_TENON_GIT)
+            or not isinstance(dependency, str)
+            or not SHA.fullmatch(dependency)
         ):
-            raise ValueError("Cannot determine the exact Tenon revision for Ear")
-        dependency = sdk["rev"]
+            raise ValueError("Cannot determine the exact Tenon revision for Eupho")
     pages = {}
     seen = set()
     source.mkdir(parents=True)
@@ -187,7 +196,13 @@ def assemble(sources, work, repos):
                     url,
                     edition["commit"],
                 )
-            item = snapshot(repo, project, edition, work / key / directory)
+            item = snapshot(
+                repo,
+                project,
+                edition,
+                work / key / directory,
+                tenon=sources["tenon"] if key == "eupho" else None,
+            )
             if item is None:
                 print(
                     f"Skipping {key}/{directory}: no matching manifest and public guide",
@@ -198,8 +213,10 @@ def assemble(sources, work, repos):
             versions.append(item)
         if not versions:
             raise ValueError(f"No versions for {key}")
-    for ear in catalog.get("ear", []):
-        ear["tenonLink"] = tenon_link(ear["tenon"], catalog["tenon"], sources["tenon"])
+    for eupho in catalog.get("eupho", []):
+        eupho["tenonLink"] = tenon_link(
+            eupho["tenon"], catalog["tenon"], sources["tenon"]
+        )
     return catalog
 
 
@@ -211,31 +228,49 @@ def tenon_link(revision, editions, project):
     return f"{upstream(project)}/tree/{revision}/docs"
 
 
-def redirect_legacy(dist, base):
-    """Keep bookmarks to both deployments of the previous site, not a second site."""
+def redirect_legacy(dist, base, editions):
+    """Keep both early deployments and all published versioned Ear bookmarks."""
+
+    def page(route):
+        if not route or route.endswith("/"):
+            return dist / route / "index.html"
+        return dist / route
+
+    def redirect(old, new):
+        if not page(new).is_file():
+            raise ValueError(f"Missing redirect destination: {new}")
+        path = page(old)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("x", encoding="utf-8") as stream:
+            stream.write(
+                '<!doctype html><meta charset="utf-8"><title>文档地址已更新</title>'
+                f'<script>location.replace("{base}{new}"+location.search+location.hash)</script>'
+                f'<a href="{base}{new}">打开新地址</a>'
+            )
+
+    redirect("eupho/", editions[0]["path"])
+    redirect("ear/", editions[0]["path"])
+    for edition in editions:
+        new = edition["path"]
+        old = "ear/" + new.removeprefix("eupho/")
+        redirect(old, new)
+        for key in edition["pages"]:
+            redirect(f"{old}{key}.html", f"{new}{key}.html")
+
+    redirect("dev/", "")
+    redirect("dev/ear/", "eupho/dev/")
     routes = {
-        "": "",
-        "versions.html": "ear/dev/versions.html",
+        "versions.html": "eupho/dev/versions.html",
         "tenon/start.html": "tenon/dev/start.html",
         "tenon/package.html": "tenon/dev/model.html",
         "tenon/rpc.html": "tenon/dev/protocol.html",
     }
-    for key in ("start", "processor", "apps", "settings", "check"):
-        routes[f"ear/{key}.html"] = f"ear/dev/{key}.html"
+    dev = next(v for v in editions if v["path"] == "eupho/dev/")
+    for key in dev["pages"]:
+        routes[f"ear/{key}.html"] = f"eupho/dev/{key}.html"
     for old, new in routes.items():
-        if not (dist / (new or "index.html")).is_file():
-            raise ValueError(f"Missing redirect destination: {new}")
-        for prefix in ("", "dev/"):
-            if not prefix and not old:
-                continue
-            path = dist / prefix / (old or "index.html")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("x", encoding="utf-8") as stream:
-                stream.write(
-                    '<!doctype html><meta charset="utf-8"><title>文档地址已更新</title>'
-                    f'<script>location.replace("{base}{new}"+location.search+location.hash)</script>'
-                    f'<a href="{base}{new}">打开新地址</a>'
-                )
+        redirect(old, new)
+        redirect("dev/" + old, new)
 
 
 def build(output, repos, base, plan=None):
@@ -250,6 +285,8 @@ def build(output, repos, base, plan=None):
         if plan is None:
             plan = resolve(sources, repos)
         refs = plan["projects"]
+        if "eupho" not in refs and "ear" in refs:
+            refs["eupho"] = refs.pop("ear")  # Replay a previously reviewed plan.
         for name, project in sources.items():
             project["editions"] = refs[name]
             # Plans exported before branch/tag grouping used only dev and vX.Y.Z.
@@ -280,11 +317,21 @@ def build(output, repos, base, plan=None):
                 }
             )
 
+        legacy_repos = {
+            f"{LEGACY_ORG}/Echo-As-Record": upstream(sources["eupho"]),
+            f"{LEGACY_ORG}/tenon-host": upstream(sources["tenon"]),
+            f"{LEGACY_ORG}/ear-package-template": github_repo("eupho-package-template"),
+            f"{LEGACY_ORG}/ear-speech": github_repo("eupho-audio"),
+            f"{LEGACY_ORG}/docs": github_repo("docs"),
+        }
+
         def render(source, current, versions):
             config.write_text(
                 json.dumps(
                     {
                         "base": base,
+                        "siteRepo": github_repo("docs"),
+                        "legacyRepos": legacy_repos,
                         "source": str(source),
                         "output": str(work / "dist"),
                         "projects": [] if current else projects,
@@ -315,7 +362,7 @@ def build(output, repos, base, plan=None):
                 src = work / item["path"]
                 shutil.copyfile(ROOT / "site/project.md", src / "index.md")
                 render(src, item, versions)
-        redirect_legacy(work / "dist", base)
+        redirect_legacy(work / "dist", base, catalog["eupho"])
         (work / "dist/sources.json").write_text(
             json.dumps(plan, sort_keys=True, indent=2) + "\n", encoding="utf-8"
         )
@@ -333,7 +380,7 @@ if __name__ == "__main__":
         "--plan", type=Path, help="Use the exact revisions resolved earlier"
     )
     parser.add_argument(
-        "--repos", type=Path, help="Local Git repositories under tenon/ and ear/"
+        "--repos", type=Path, help="Local Git repositories under tenon/ and eupho/"
     )
     parser.add_argument("--base", default="/")
     args = parser.parse_args()

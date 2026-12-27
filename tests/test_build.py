@@ -1,10 +1,23 @@
 """Offline checks for the source selection used by the project preview."""
 
+import os
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from tools.build import assemble, build, discover, git, ref_path, tenon_link
+from tools.build import (
+    ROOT,
+    assemble,
+    build,
+    discover,
+    git,
+    redirect_legacy,
+    ref_path,
+    tenon_link,
+    upstream,
+)
 
 
 class AssemblyTest(unittest.TestCase):
@@ -138,8 +151,52 @@ class AssemblyTest(unittest.TestCase):
         self.assertEqual(tenon_link(self.old, releases, host), "tenon/v1.0.0/")
         self.assertEqual(
             tenon_link(self.new, releases, host),
-            f"https://github.com/Echo-As-Record/tenon-host/tree/{self.new}/docs",
+            f"https://github.com/eupho-project/tenon-host/tree/{self.new}/docs",
         )
+
+    def collect_eupho(self, url, rev):
+        sources = tomllib.loads((ROOT / "sources.toml").read_text())
+        (self.repo / "pyproject.toml").write_text(
+            '[project]\nversion="1.0.0"\n[tool.uv.sources]\n'
+            f'tenon-module-sdk = {{ git = "{url}", rev = "{rev}" }}\n'
+        )
+        head = self.record("1.0.0", "# Example\n")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for key, project in sources.items():
+            (root / key).symlink_to(self.repo)
+            project["pages"] = {"intro": "guide.md"}
+            project["editions"] = [{"kind": "branch", "label": "dev", "commit": head}]
+        return assemble(sources, root / "work", root)["eupho"][0]
+
+    @patch.dict(os.environ, GITHUB_REPOSITORY_OWNER="untrusted-fork")
+    def test_only_reviewed_upstreams_even_for_legacy_sdk_pins(self):
+        for owner in ("eupho-project", "Echo-As-Record"):
+            with self.subTest(owner=owner):
+                item = self.collect_eupho(
+                    f"https://github.com/{owner}/tenon-host.git", self.old
+                )
+                self.assertEqual(item["name"], "Eupho Core")
+                self.assertEqual(item["path"], "eupho/dev/")
+                self.assertEqual(
+                    item["repo"], "https://github.com/eupho-project/eupho-server"
+                )
+                self.assertEqual(
+                    item["tenonLink"],
+                    f"https://github.com/eupho-project/tenon-host/tree/{self.old}/docs",
+                )
+
+    def test_sdk_pin_requires_exact_url_and_full_revision(self):
+        host = upstream({"repository": "tenon-host"}) + ".git"
+        for url, revision in [
+            ("https://github.com/untrusted-fork/tenon-host.git", self.new),
+            (host + "/other", self.new),
+            (host, self.new[:12]),
+            (host, "dev"),
+            ("https://github.com/Echo-As-Record/tenon-host.git", "z" * 40),
+        ]:
+            with self.subTest(url=url, revision=revision):
+                with self.assertRaisesRegex(ValueError, "exact Tenon revision"):
+                    self.collect_eupho(url, revision)
 
     def test_main_without_guide_does_not_copy_dev(self):
         self.project["pages"]["intro"] = "new-guide.md"
@@ -179,3 +236,42 @@ class AssemblyTest(unittest.TestCase):
         self.assertEqual(len(paths), len(names))
         for path in paths:
             self.assertRegex(path, r"^tags/(encoded/)?[A-Za-z0-9._-]+$")
+
+
+class RedirectTest(unittest.TestCase):
+    def test_project_default_versioned_articles_and_early_sites(self):
+        dist = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (dist / "index.html").touch()
+        editions = [
+            {"path": "eupho/main/", "pages": ["intro"]},
+            {"path": "eupho/dev/", "pages": ["start", "apps", "versions"]},
+            {"path": "eupho/tags/rc/", "pages": ["apps"]},
+        ]
+        for edition in editions + [
+            {"path": "tenon/dev/", "pages": ["start", "model", "protocol"]}
+        ]:
+            folder = dist / edition["path"]
+            folder.mkdir(parents=True)
+            for page in ["index", *edition["pages"]]:
+                (folder / f"{page}.html").touch()
+        redirect_legacy(dist, "/docs/", editions)
+        for old, new in {
+            "eupho/index.html": "eupho/main/",
+            "ear/index.html": "eupho/main/",
+            "ear/dev/index.html": "eupho/dev/",
+            "ear/dev/apps.html": "eupho/dev/apps.html",
+            "ear/main/intro.html": "eupho/main/intro.html",
+            "ear/tags/rc/apps.html": "eupho/tags/rc/apps.html",
+            "ear/start.html": "eupho/dev/start.html",
+            "versions.html": "eupho/dev/versions.html",
+            "dev/index.html": "",
+            "dev/ear/start.html": "eupho/dev/start.html",
+            "dev/versions.html": "eupho/dev/versions.html",
+            "dev/tenon/rpc.html": "tenon/dev/protocol.html",
+        }.items():
+            with self.subTest(old=old):
+                self.assertIn(
+                    f'location.replace("/docs/{new}"+location.search+location.hash)',
+                    (dist / old).read_text(),
+                )
+        self.assertFalse((dist / "ear/main/apps.html").exists())

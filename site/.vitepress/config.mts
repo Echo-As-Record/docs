@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { basename, posix } from 'node:path'
 import { defineConfig } from 'vitepress'
 
-const { source, output, current, projects, versions, base } = JSON.parse(
+const { source, output, current, projects, versions, base, siteRepo, legacyRepos } = JSON.parse(
   readFileSync(process.env.SITE_BUILD!, 'utf8')
 )
 const prefix = current?.path ?? ''
@@ -11,7 +11,7 @@ const routes = new Map(pages.map(([key, page]) => [page.file, key]))
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: current ? `${current.name} · ${current.label}` : 'Tenon 与 Ear',
+  title: current ? `${current.name} · ${current.label}` : 'Tenon 与 Eupho',
   srcDir: source,
   outDir: output + '/' + prefix,
   base: base + prefix,
@@ -21,11 +21,11 @@ export default defineConfig({
     sidebarMenuLabel: '文档目录', returnToTopLabel: '返回顶部',
     darkModeSwitchLabel: '外观', darkModeSwitchTitle: '切换至深色模式',
     lightModeSwitchTitle: '切换至浅色模式', skipToContentLabel: '跳至正文',
-    socialLinks: [{ icon: 'github', link: 'https://github.com/Echo-As-Record/docs' }],
+    socialLinks: [{ icon: 'github', link: siteRepo }],
     siteRoot: base,
     projects, current, versions,
     nav: [],
-    siteTitle: current?.name ?? 'Tenon / Ear 开发文档',
+    siteTitle: current?.name ?? 'Tenon / Eupho 开发文档',
     search: current ? { provider: 'local', options: {
       miniSearch: { options: {
         tokenize: (text) => text.toLowerCase().match(/[\p{Script=Han}]|[a-z0-9_]+/gu) || [],
@@ -65,7 +65,13 @@ export default defineConfig({
             if (link.type !== 'link_open' && link.type !== 'image') continue
             const attr = link.type === 'image' ? 'src' : 'href'
             const url = link.attrGet(attr)
-            if (!url || /^(?:[a-z]+:|\/|#)/i.test(url)) continue
+            if (!url) continue
+            const repo = url.match(/^https:\/\/github\.com\/[^/?#]+\/[^/?#]+/)?.[0]
+            if (repo && legacyRepos[repo]) {
+              link.attrSet(attr, legacyRepos[repo] + url.slice(repo.length))
+              continue
+            }
+            if (/^(?:[a-z]+:|\/|#)/i.test(url)) continue
             const [target] = url.split(/[?#]/)
             const path = posix.join(posix.dirname(file), decodeURI(target))
             if (path.startsWith('../')) throw Error(`Link outside ${file}: ${url}`)

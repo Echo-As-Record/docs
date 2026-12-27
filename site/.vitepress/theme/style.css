@@ -14,8 +14,8 @@
 .intro { font-size: 17px; }
 .routes { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 22px; margin: 34px 0; }
 .route { --ink: var(--vp-c-brand-1); display:flex; flex-direction:column; border:1px solid var(--vp-c-divider); padding: 26px; border-radius: 18px; }
-.ear { --ink:#5944aa; }
-.dark .ear { --ink:#b9a8ff; }
+.eupho { --ink:#5944aa; }
+.dark .eupho { --ink:#b9a8ff; }
 .diagram { min-height:126px; color:var(--ink); justify-content:center; margin:-12px -12px 22px; padding:36px 12px; border-radius: 10px; background-color:color-mix(in srgb,currentColor 6%,transparent); background-image:radial-gradient(color-mix(in srgb,currentColor 15%,transparent) .8px, transparent .9px); background-size:12px 12px; font: 600 14px var(--vp-font-family-mono); }
 .node { background:var(--vp-c-bg); border:1px solid; border-radius:8px; padding: 10px 14px; }
 .wire { width: 34%; max-width: 120px; font-size: 11px; font-weight: 500; text-align:center; }

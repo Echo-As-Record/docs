@@ -32,9 +32,10 @@ jobs:
           plan="$RUNNER_TEMP/plan.json"
           python3 tools/build.py --resolve "$plan"
           if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
-            curl --fail --silent --show-error --max-time 30 --retry 2 \
-              "https://echo-as-record.github.io/docs/sources.json?run=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/current.json"
-            if cmp -s "$plan" "$RUNNER_TEMP/current.json"; then
+            # The current Pages site is only a cache hint, never a build input.
+            url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/docs/sources.json?run=$GITHUB_RUN_ID"
+            if curl --fail --silent --show-error --max-time 30 --retry 2 \
+                "$url" -o "$RUNNER_TEMP/current.json" && cmp -s "$plan" "$RUNNER_TEMP/current.json"; then
               echo 'changed=false' >> "$GITHUB_OUTPUT"
               echo 'Site and upstream revisions unchanged.' >> "$GITHUB_STEP_SUMMARY"
               exit 0
@@ -53,12 +54,12 @@ jobs:
           npm run build -- --plan "$RUNNER_TEMP/plan.json"
           cmp "$RUNNER_TEMP/plan.json" preview/docs/sources.json
       - uses: actions/upload-pages-artifact@v5
-        if: steps.sources.outputs.changed == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: steps.sources.outputs.changed == 'true' && github.event_name != 'pull_request' && !github.event.repository.fork && github.ref == 'refs/heads/main'
         with:
           path: preview/docs
 
   deploy:
-    if: needs.build.outputs.publish == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: needs.build.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.fork && github.ref == 'refs/heads/main'
     needs: build
     permissions:
       pages: write
