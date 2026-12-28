@@ -193,7 +193,7 @@ class AssemblyTest(unittest.TestCase):
         self.assertFalse((self.root / "work/example/main/runtime.md").exists())
         self.assertEqual(list(dev["groups"].items()), [
             ("快速开始", ["index", "start", "services"]),
-            ("部署使用", ["install", "delivery", "cli"]),
+            ("部署使用", ["install", "command-line", "delivery", "cli"]),
             ("功能参考", ["model", "runtime", "configuration"]),
             ("通信协议", ["protocol", "pipe"]),
             ("SDK", ["python"]),
@@ -201,6 +201,8 @@ class AssemblyTest(unittest.TestCase):
             ("架构设计", ["host-runtime", "management", "decisions"]),
         ])
         self.assertEqual(dev["pages"]["install"]["file"], "docs/guide/install.md")
+        self.assertEqual(dev["pages"]["command-line"]["file"], "docs/guide/command-line.md")
+        self.assertEqual(dev["pages"]["cli"]["file"], "docs/reference/cli.md")
         self.assertEqual(dev["pages"]["model"]["file"], "docs/reference/package.md")
         self.assertEqual(dev["pages"]["runtime"]["file"], "docs/reference/runtime.md")
 
