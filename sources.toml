@@ -7,7 +7,7 @@ version_field = "Cargo.toml:package"
 
 [tenon.groups]
 "快速开始" = ["index", "start", "services"]
-"部署使用" = ["install", "delivery", "cli"]
+"部署使用" = ["install", "command-line", "delivery", "cli"]
 "功能参考" = ["model", "runtime", "configuration"]
 "通信协议" = ["protocol", "pipe"]
 SDK = ["python"]
@@ -19,6 +19,7 @@ index = "docs/guide/README.md"
 start = "docs/guide/getting-started.md"
 services = "docs/guide/services.md"
 install = "docs/guide/install.md"
+command-line = "docs/guide/command-line.md"
 delivery = "docs/reference/deployment.md"
 cli = "docs/reference/cli.md"
 model = "docs/reference/package.md"
