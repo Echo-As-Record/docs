@@ -6,17 +6,18 @@
 
 | 修改内容 | 维护位置 |
 | --- | --- |
-| Tenon 快速开始、功能参考和通信协议 | [tenon-host](https://github.com/eupho-project/tenon-host/tree/dev/docs) |
-| Tenon Python SDK | [SDK 说明](https://github.com/eupho-project/tenon-host/blob/dev/sdk/python/README.md) |
+| Tenon 使用、部署、协议、SDK、贡献指南和架构设计 | [tenon-host 文档目录](https://github.com/eupho-project/tenon-host/tree/dev/docs) |
 | Eupho 模块教程、设置、页面和测试 | [Eupho Server 开发者指南](https://github.com/eupho-project/eupho-server/tree/dev/docs/developer) |
 | Eupho 标准服务、任务、应用和授权契约 | [Eupho Server 接入参考](https://github.com/eupho-project/eupho-server/tree/dev/docs/development) |
 | 可运行的模板与模块测试 | [eupho-package-template](https://github.com/eupho-project/eupho-package-template/tree/dev) |
 | 音频处理模块 | [eupho-audio](https://github.com/eupho-project/eupho-audio/tree/dev) |
 | 首页、版本选择、主题、搜索、构建和发布 | 本仓库的 [site](site/)、[来源清单](sources.toml)、[装配器](tools/build.py) 和 [Pages 工作流](.github/workflows/pages.yml) |
 
-教程和契约在软件仓库中用普通 GitHub Flavored Markdown 编写，首行用一级标题，正文用相对链接。修改已有文章不必再改本站。新增页面或改路径时更新来源清单的白名单；保留页面键可维持网址和跨版本跳转。不要把整个目录、内部决策、运维记录或可执行组件加入白名单。
+教程和契约在软件仓库中用普通 GitHub Flavored Markdown 编写，首行用一级标题，正文用相对链接。修改已有文章不必再改本站。新增页面或改路径时更新来源清单的白名单；保留页面键可维持网址和跨版本跳转。不要把可执行组件、凭据或私有运维记录加入清单。
 
-Tenon 的侧栏和概览共用 `tenon.groups`，分组中的页面键与 `tenon.pages` 顺序一致。每个提交以 `docs/guide/README.md` 为新版入口；仅当它不存在且有 `docs/developer/README.md` 时，整套使用 `tenon.legacy_pages`。旧版最多收录原 9 页，新版缺页不从旧路径补齐。没有文章的分组不显示。
+Tenon 的正式文档统一维护在 `tenon-host/docs/`。除仓库根 README 外，所有 Markdown 正文都应在 `tenon.pages` 中登记，按 `tenon.groups` 的顺序编排。侧栏和概览共用分组，不要求仓库首页逐篇链接。
+
+构建时按每个提交自己的目录结构选择一套清单，不逐页混用。早期的 `docs/developer/` 使用 `legacy_pages`；已采用 `docs/guide/`、但 SDK 说明仍在 `sdk/python/README.md` 的版本使用 `previous_pages`；集中到 `docs/` 后使用 `pages`。SDK 文章沿用 `python` 页面键。缺少对应文章时不显示快捷入口，空分组自动隐藏。
 
 ## 发布与版本
 
