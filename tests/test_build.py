@@ -184,21 +184,20 @@ class AssemblyTest(unittest.TestCase):
         ]
         tag, main, dev = self.collect()["example"]
         self.assertEqual(tag["groups"], {
-            "快速开始": ["index"], "功能参考": ["runtime"],
-            "部署使用": ["delivery"], "通信协议": ["pipe"],
+            "开始使用": ["index", "delivery"],
+            "模块开发": ["runtime"],
+            "通信协议": ["pipe"],
         })
         self.assertEqual(tag["pages"]["delivery"]["file"], "docs/developer/delivery.md")
         self.assertEqual(list(main["pages"]), ["index", "delivery", "cli", "pipe", "python"])
         self.assertEqual(main["pages"]["delivery"]["file"], "docs/reference/deployment.md")
         self.assertFalse((self.root / "work/example/main/runtime.md").exists())
         self.assertEqual(list(dev["groups"].items()), [
-            ("快速开始", ["index", "start", "services"]),
-            ("部署使用", ["install", "command-line", "delivery", "cli"]),
-            ("功能参考", ["model", "runtime", "configuration"]),
+            ("开始使用", ["index", "install", "command-line", "delivery", "configuration", "cli"]),
+            ("模块开发", ["start", "model", "services", "runtime"]),
             ("通信协议", ["protocol", "pipe"]),
             ("SDK", ["python"]),
-            ("参与开发", ["contributing", "roadmap"]),
-            ("架构设计", ["host-runtime", "management", "decisions"]),
+            ("Tenon 开发", ["contributing", "roadmap", "host-runtime", "management", "decisions"]),
         ])
         self.assertEqual(dev["pages"]["install"]["file"], "docs/guide/install.md")
         self.assertEqual(dev["pages"]["command-line"]["file"], "docs/guide/command-line.md")
@@ -213,7 +212,7 @@ class AssemblyTest(unittest.TestCase):
         previous = self.collect()["example"][0]
         self.assertEqual(len(previous["pages"]), 11)
         self.assertEqual(previous["pages"]["python"]["file"], "sdk/python/README.md")
-        self.assertNotIn("参与开发", previous["groups"])
+        self.assertNotIn("Tenon 开发", previous["groups"])
         # A leftover SDK README cannot replace a missing article after migration.
         partial = self.tenon_commit(["docs/CONTRIBUTING.md"])
         latest = self.tenon_commit(self.project["pages"].values())

@@ -6,25 +6,23 @@ repository = "tenon-host"
 version_field = "Cargo.toml:package"
 
 [tenon.groups]
-"快速开始" = ["index", "start", "services"]
-"部署使用" = ["install", "command-line", "delivery", "cli"]
-"功能参考" = ["model", "runtime", "configuration"]
+"开始使用" = ["index", "install", "command-line", "delivery", "configuration", "cli"]
+"模块开发" = ["start", "model", "services", "runtime"]
 "通信协议" = ["protocol", "pipe"]
 SDK = ["python"]
-"参与开发" = ["contributing", "roadmap"]
-"架构设计" = ["host-runtime", "management", "decisions"]
+"Tenon 开发" = ["contributing", "roadmap", "host-runtime", "management", "decisions"]
 
 [tenon.pages]
 index = "docs/guide/README.md"
-start = "docs/guide/getting-started.md"
-services = "docs/guide/services.md"
 install = "docs/guide/install.md"
 command-line = "docs/guide/command-line.md"
 delivery = "docs/reference/deployment.md"
-cli = "docs/reference/cli.md"
-model = "docs/reference/package.md"
-runtime = "docs/reference/runtime.md"
 configuration = "docs/reference/configuration.md"
+cli = "docs/reference/cli.md"
+start = "docs/guide/getting-started.md"
+model = "docs/reference/package.md"
+services = "docs/guide/services.md"
+runtime = "docs/reference/runtime.md"
 protocol = "docs/protocol/README.md"
 pipe = "docs/protocol/pipe.md"
 python = "docs/sdk/python.md"
@@ -37,13 +35,13 @@ decisions = "docs/decisions/README.md"
 # 已划分 guide/reference、但 Python SDK 说明尚未迁入 docs/ 的版本。
 [tenon.previous_pages]
 index = "docs/guide/README.md"
-start = "docs/guide/getting-started.md"
-services = "docs/guide/services.md"
 delivery = "docs/reference/deployment.md"
-cli = "docs/reference/cli.md"
-model = "docs/reference/package.md"
-runtime = "docs/reference/runtime.md"
 configuration = "docs/reference/configuration.md"
+cli = "docs/reference/cli.md"
+start = "docs/guide/getting-started.md"
+model = "docs/reference/package.md"
+services = "docs/guide/services.md"
+runtime = "docs/reference/runtime.md"
 protocol = "docs/protocol/README.md"
 pipe = "docs/protocol/pipe.md"
 python = "sdk/python/README.md"
@@ -51,12 +49,12 @@ python = "sdk/python/README.md"
 # 按同一提交中的指南入口整套选择，不为新版逐页补缺。
 [tenon.legacy_pages]
 index = "docs/developer/README.md"
-start = "docs/developer/getting-started.md"
-services = "docs/developer/services.md"
 delivery = "docs/developer/delivery.md"
-model = "docs/architecture/model.md"
-runtime = "docs/architecture/runtime.md"
 configuration = "docs/developer/configuration.md"
+start = "docs/developer/getting-started.md"
+model = "docs/architecture/model.md"
+services = "docs/developer/services.md"
+runtime = "docs/architecture/runtime.md"
 protocol = "docs/protocol/README.md"
 pipe = "docs/protocol/pipe.md"
 
