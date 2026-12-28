@@ -8,6 +8,13 @@ const { source, output, current, projects, versions, base, siteRepo } = JSON.par
 const prefix = current?.path ?? ''
 const pages = Object.entries<{ file: string; title: string }>(current?.pages ?? {})
 const routes = new Map(pages.map(([key, page]) => [page.file, key]))
+const overview = { text: '概览', link: '/' }
+const article = (key: string) => ({ text: current.pages[key].title, link: '/' + key })
+const sidebar = current?.groups
+  ? [overview, ...Object.entries<string[]>(current.groups).map(([text, keys]) => ({
+      text, items: keys.map(article),
+    }))]
+  : [{ text: current?.name, items: [overview, ...pages.map(([key]) => article(key))] }]
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -38,10 +45,7 @@ export default defineConfig({
         },
       },
     } } : undefined,
-    sidebar: current ? [{ text: current.name, items: [
-      { text: '概览', link: '/' },
-      ...pages.map(([key, page]) => ({ text: page.title, link: '/' + key }))
-    ] }] : false,
+    sidebar: current ? sidebar : false,
   },
   markdown: {
     // Match the upstream GFM links: “安装、升级与恢复” → “安装升级与恢复”.
