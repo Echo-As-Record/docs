@@ -126,11 +126,11 @@ def snapshot(repo, project, edition, source, *, tenon):
         # Select one guide layout per commit. Old architecture notes may still exist.
         legacy = project.get("legacy_pages")
         previous = project.get("previous_pages")
-        if legacy and paths["intro"] not in files and legacy["intro"] in files:
+        if legacy and paths["index"] not in files and legacy["index"] in files:
             paths = legacy
         elif (
             previous
-            and paths["intro"] in files
+            and paths["index"] in files
             and previous["python"] in files
             and paths["python"] not in files
             and paths["contributing"] not in files
@@ -138,7 +138,7 @@ def snapshot(repo, project, edition, source, *, tenon):
             # Before consolidation the SDK guide lived next to its Python sources.
             paths = previous
         if partial:
-            if manifest not in files or paths["intro"] not in files:
+            if manifest not in files or paths["index"] not in files:
                 return None
             paths = {key: path for key, path in paths.items() if path in files}
     metadata = tomllib.loads(read(manifest))
@@ -155,11 +155,13 @@ def snapshot(repo, project, edition, source, *, tenon):
             or not SHA.fullmatch(dependency)
         ):
             raise ValueError("Cannot determine the exact Tenon revision for Eupho")
+    if "index" not in paths:
+        raise ValueError("Missing upstream index page")
     pages = {}
     seen = set()
     source.mkdir(parents=True)
     for key, path in paths.items():
-        if slug(key) in ("404", "index") or not path.endswith(".md") or path in seen:
+        if slug(key) in ("404", "intro") or not path.endswith(".md") or path in seen:
             raise ValueError(path)
         seen.add(path)
         text = read(path)
@@ -248,7 +250,7 @@ def tenon_link(revision, editions, project):
     return f"{upstream(project)}/tree/{revision}/docs"
 
 
-def write_redirects(dist, base, eupho_default):
+def write_redirects(dist, base, catalog):
     """Route the project entry to its default and keep early standalone URLs."""
 
     def page(route):
@@ -268,7 +270,10 @@ def write_redirects(dist, base, eupho_default):
                 f'<a href="{base}{new}">打开新地址</a>'
             )
 
-    redirect("eupho/", eupho_default)
+    for project, versions in catalog.items():
+        redirect(f"{project}/", versions[0]["path"])
+        for version in versions:
+            redirect(version["path"] + "intro.html", version["path"])
     redirect("dev/", "")
     routes = {
         "versions.html": "eupho/dev/versions.html",
@@ -304,7 +309,8 @@ def build(output, repos, base, plan=None):
         catalog = assemble(sources, work, repos)
         home = work / "home"
         home.mkdir()
-        shutil.copyfile(ROOT / "site/index.md", home / "index.md")
+        # VitePress needs an entry route. The theme renders the project picker.
+        (home / "index.md").write_text("---\nlayout: page\n---\n", encoding="utf-8")
         config = work / "build.json"
         projects = []
         for key, versions in catalog.items():
@@ -352,10 +358,8 @@ def build(output, repos, base, plan=None):
         render(home, None, [])
         for versions in catalog.values():
             for item in versions:
-                src = work / item["path"]
-                shutil.copyfile(ROOT / "site/project.md", src / "index.md")
-                render(src, item, versions)
-        write_redirects(work / "dist", base, catalog["eupho"][0]["path"])
+                render(work / item["path"], item, versions)
+        write_redirects(work / "dist", base, catalog)
         (work / "dist/sources.json").write_text(
             json.dumps(plan, sort_keys=True, indent=2) + "\n", encoding="utf-8"
         )

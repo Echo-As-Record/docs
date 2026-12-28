@@ -1,6 +1,7 @@
 <script setup>
 import { useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import ProjectPicker from './ProjectPicker.vue'
 import { computed } from 'vue'
 
 const { Layout } = DefaultTheme
@@ -20,13 +21,15 @@ const origin = computed(() => {
 function switchVersion(event) {
   const target = versions.find(v => v.path === event.target.value)
   if (!target) return
-  const article = target.pages.includes(key.value)
-  location.assign(siteRoot + target.path + (article ? `${key.value}.html${location.search}${location.hash}` : ''))
+  const samePage = target.pages.includes(key.value)
+  const article = samePage && key.value !== 'index' ? `${key.value}.html` : ''
+  location.assign(siteRoot + target.path + article + (samePage ? location.search + location.hash : ''))
 }
 </script>
 
 <template>
   <Layout>
+    <template v-if="!current" #page-top><ProjectPicker /></template>
     <template v-if="current" #nav-bar-content-after>
       <a class="projects" :href="siteRoot" target="_self">全部项目</a>
       <select aria-label="切换分支或标签" :title="current.label" :value="current.path" @change="switchVersion">

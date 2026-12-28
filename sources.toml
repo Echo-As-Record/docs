@@ -6,7 +6,7 @@ repository = "tenon-host"
 version_field = "Cargo.toml:package"
 
 [tenon.groups]
-"快速开始" = ["intro", "start", "services"]
+"快速开始" = ["index", "start", "services"]
 "部署使用" = ["install", "delivery", "cli"]
 "功能参考" = ["model", "runtime", "configuration"]
 "通信协议" = ["protocol", "pipe"]
@@ -15,7 +15,7 @@ SDK = ["python"]
 "架构设计" = ["host-runtime", "management", "decisions"]
 
 [tenon.pages]
-intro = "docs/guide/README.md"
+index = "docs/guide/README.md"
 start = "docs/guide/getting-started.md"
 services = "docs/guide/services.md"
 install = "docs/guide/install.md"
@@ -35,7 +35,7 @@ decisions = "docs/decisions/README.md"
 
 # 已划分 guide/reference、但 Python SDK 说明尚未迁入 docs/ 的版本。
 [tenon.previous_pages]
-intro = "docs/guide/README.md"
+index = "docs/guide/README.md"
 start = "docs/guide/getting-started.md"
 services = "docs/guide/services.md"
 delivery = "docs/reference/deployment.md"
@@ -49,7 +49,7 @@ python = "sdk/python/README.md"
 
 # 按同一提交中的指南入口整套选择，不为新版逐页补缺。
 [tenon.legacy_pages]
-intro = "docs/developer/README.md"
+index = "docs/developer/README.md"
 start = "docs/developer/getting-started.md"
 services = "docs/developer/services.md"
 delivery = "docs/developer/delivery.md"
@@ -66,7 +66,7 @@ repository = "eupho-server"
 version_field = "pyproject.toml:project"
 
 [eupho.pages]
-intro = "docs/developer/README.md"
+index = "docs/developer/README.md"
 start = "docs/developer/getting-started.md"
 processor = "docs/developer/processor.md"
 apps = "docs/developer/app.md"

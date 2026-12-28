@@ -35,7 +35,7 @@ class AssemblyTest(unittest.TestCase):
             "name": "Example",
             "repository": "example",
             "version_field": "Cargo.toml:package",
-            "pages": {"intro": "guide.md"},
+            "pages": {"index": "guide.md"},
             "editions": [
                 {"kind": "branch", "label": "dev", "commit": self.new},
                 {"kind": "tag", "label": "v1.0.0", "commit": self.old},
@@ -69,8 +69,24 @@ class AssemblyTest(unittest.TestCase):
         self.assertEqual((latest["version"], previous["version"]), ("1.1.0", "1.0.0"))
         for label, text in [("dev", "# Second\n"), ("v1.0.0", "# First\n")]:
             folder = self.root / "work/example" / label
-            self.assertEqual(list(folder.iterdir()), [folder / "intro.md"])
-            self.assertEqual((folder / "intro.md").read_text(), text)
+            self.assertEqual(list(folder.iterdir()), [folder / "index.md"])
+            self.assertEqual((folder / "index.md").read_text(), text)
+
+    def test_home_uses_the_upstream_article_without_a_second_intro_page(self):
+        for project in tomllib.loads((ROOT / "sources.toml").read_text()).values():
+            for layout in ("pages", "previous_pages", "legacy_pages"):
+                if layout not in project:
+                    continue
+                paths = project[layout]
+                self.assertEqual(next(iter(paths)), "index")
+                self.assertNotIn("intro", paths)
+        edition = self.collect()["example"][0]
+        self.assertEqual(edition["pages"], {"index": {"file": "guide.md", "title": "Second"}})
+
+    def test_old_intro_route_is_reserved(self):
+        self.project["pages"]["intro"] = "notes.md"
+        with self.assertRaisesRegex(ValueError, "notes.md"):
+            self.collect()
 
     def test_skip_unreviewed_refs(self):
         self.project["editions"][0]["commit"] = "HEAD"
@@ -168,15 +184,15 @@ class AssemblyTest(unittest.TestCase):
         ]
         tag, main, dev = self.collect()["example"]
         self.assertEqual(tag["groups"], {
-            "快速开始": ["intro"], "功能参考": ["runtime"],
+            "快速开始": ["index"], "功能参考": ["runtime"],
             "部署使用": ["delivery"], "通信协议": ["pipe"],
         })
         self.assertEqual(tag["pages"]["delivery"]["file"], "docs/developer/delivery.md")
-        self.assertEqual(list(main["pages"]), ["intro", "delivery", "cli", "pipe", "python"])
+        self.assertEqual(list(main["pages"]), ["index", "delivery", "cli", "pipe", "python"])
         self.assertEqual(main["pages"]["delivery"]["file"], "docs/reference/deployment.md")
         self.assertFalse((self.root / "work/example/main/runtime.md").exists())
         self.assertEqual(list(dev["groups"].items()), [
-            ("快速开始", ["intro", "start", "services"]),
+            ("快速开始", ["index", "start", "services"]),
             ("部署使用", ["install", "delivery", "cli"]),
             ("功能参考", ["model", "runtime", "configuration"]),
             ("通信协议", ["protocol", "pipe"]),
@@ -243,7 +259,7 @@ class AssemblyTest(unittest.TestCase):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         for key, project in sources.items():
             (root / key).symlink_to(self.repo)
-            project["pages"] = {"intro": "guide.md"}
+            project["pages"] = {"index": "guide.md"}
             project["editions"] = [{"kind": "branch", "label": "dev", "commit": head}]
         return assemble(sources, root / "work", root)["eupho"][0]
 
@@ -281,7 +297,7 @@ class AssemblyTest(unittest.TestCase):
                     self.collect_eupho(host, revision)
 
     def test_main_without_guide_does_not_copy_dev(self):
-        self.project["pages"]["intro"] = "new-guide.md"
+        self.project["pages"]["index"] = "new-guide.md"
         (self.repo / "new-guide.md").write_text("# New guide\n")
         head = self.record("2.0.0", "# New\n")
         git(self.repo, "update-ref", "refs/heads/main", self.old)
@@ -336,15 +352,25 @@ class RedirectTest(unittest.TestCase):
         (dist / "index.html").touch()
         for folder, pages in {
             "eupho/main": ["index"],
-            "eupho/dev": ["versions"],
-            "tenon/dev": ["start", "model", "protocol"],
+            "eupho/dev": ["index", "versions"],
+            "tenon/dev": ["index", "start", "model", "protocol"],
+            "tenon/tags/old": ["index"],
         }.items():
             (dist / folder).mkdir(parents=True)
             for page in pages:
                 (dist / folder / f"{page}.html").touch()
-        write_redirects(dist, "/docs/", "eupho/main/")
+        catalog = {
+            "eupho": [{"path": "eupho/main/"}, {"path": "eupho/dev/"}],
+            "tenon": [{"path": "tenon/dev/"}, {"path": "tenon/tags/old/"}],
+        }
+        write_redirects(dist, "/docs/", catalog)
         for old, new in {
             "eupho/index.html": "eupho/main/",
+            "tenon/index.html": "tenon/dev/",
+            "tenon/dev/intro.html": "tenon/dev/",
+            "tenon/tags/old/intro.html": "tenon/tags/old/",
+            "eupho/main/intro.html": "eupho/main/",
+            "eupho/dev/intro.html": "eupho/dev/",
             "versions.html": "eupho/dev/versions.html",
             "dev/index.html": "",
             "dev/versions.html": "eupho/dev/versions.html",

@@ -8,13 +8,12 @@ const { source, output, current, projects, versions, base, siteRepo } = JSON.par
 const prefix = current?.path ?? ''
 const pages = Object.entries<{ file: string; title: string }>(current?.pages ?? {})
 const routes = new Map(pages.map(([key, page]) => [page.file, key]))
-const overview = { text: '概览', link: '/' }
-const article = (key: string) => ({ text: current.pages[key].title, link: '/' + key })
+const article = (key: string) => ({ text: current.pages[key].title, link: key === 'index' ? '/' : '/' + key })
 const sidebar = current?.groups
-  ? [overview, ...Object.entries<string[]>(current.groups).map(([text, keys]) => ({
+  ? Object.entries<string[]>(current.groups).map(([text, keys]) => ({
       text, items: keys.map(article),
-    }))]
-  : [{ text: current?.name, items: [overview, ...pages.map(([key]) => article(key))] }]
+    }))
+  : [{ text: current?.name, items: pages.map(([key]) => article(key)) }]
 
 export default defineConfig({
   lang: 'zh-CN',
@@ -54,11 +53,8 @@ export default defineConfig({
     },
     config(md) {
       if (!current) return
-      // The local overview is a Vue template. Upstream articles are plain Markdown.
-      md.core.ruler.before('block', 'plain-articles', ({ env }) => {
-        const key = basename(env.relativePath || env.path || '', '.md')
-        md.options.html = key === 'index'
-      })
+      // Every article, including the version index, is upstream Markdown.
+      md.options.html = false
       // Rewrite parsed links, never code samples. Unlisted files stay on GitHub.
       md.core.ruler.after('inline', 'source-links', ({ tokens, env }) => {
         const key = basename(env.relativePath || env.path || '', '.md')
