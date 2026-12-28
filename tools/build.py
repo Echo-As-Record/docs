@@ -120,12 +120,17 @@ def snapshot(repo, project, edition, source, *, tenon):
     manifest, section = project["version_field"].split(":")
     release = edition["kind"] == "tag" and VERSION.fullmatch(edition["label"])
     paths = project["pages"]
-    if edition["kind"] == "tag" or edition["label"] == "main":
-        # Older snapshots can predate the public guides. Never backfill from dev.
+    partial = edition["kind"] == "tag" or edition["label"] == "main"
+    if partial or "legacy_pages" in project:
         files = set(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines())
-        if manifest not in files or paths.get("intro") not in files:
-            return None
-        paths = {key: path for key, path in paths.items() if path in files}
+        # Select one guide layout per commit. Old architecture notes may still exist.
+        legacy = project.get("legacy_pages")
+        if legacy and paths["intro"] not in files and legacy["intro"] in files:
+            paths = legacy
+        if partial:
+            if manifest not in files or paths["intro"] not in files:
+                return None
+            paths = {key: path for key, path in paths.items() if path in files}
     metadata = tomllib.loads(read(manifest))
     version = metadata[section]["version"]
     if release and version != edition["label"][1:]:
@@ -158,6 +163,13 @@ def snapshot(repo, project, edition, source, *, tenon):
         (source / f"{key}.md").write_text(text, encoding="utf-8")
     if not pages:
         raise ValueError("Empty edition")
+    groups = {}
+    for title, keys in project.get("groups", {}).items():
+        available = [key for key in keys if key in pages]
+        if available:
+            groups[title] = available
+    if "groups" in project and [k for keys in groups.values() for k in keys] != list(pages):
+        raise ValueError("Navigation groups must cover each page once in manifest order")
     return {
         "name": project["name"],
         "kind": edition["kind"],
@@ -165,6 +177,7 @@ def snapshot(repo, project, edition, source, *, tenon):
         "version": version,
         "commit": commit,
         "pages": pages,
+        "groups": groups or None,
         "repo": upstream(project),
         "tenon": dependency,
     }

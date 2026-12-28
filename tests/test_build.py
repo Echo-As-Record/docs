@@ -145,6 +145,57 @@ class AssemblyTest(unittest.TestCase):
         self.assertIn("more", latest["pages"])
         self.assertNotIn("more", old["pages"])
 
+    def tenon_commit(self, paths):
+        for path in paths:
+            article = self.repo / path
+            article.parent.mkdir(parents=True, exist_ok=True)
+            article.write_text(f"# {path}\n")
+        return self.record("1.0.0", "# Fixture\n")
+
+    def test_tenon_chooses_one_layout_per_commit_and_groups_available_pages(self):
+        self.project = tomllib.loads((ROOT / "sources.toml").read_text())["tenon"]
+        old = self.tenon_commit([
+            "docs/developer/README.md", "docs/developer/delivery.md",
+            "docs/architecture/runtime.md", "docs/protocol/pipe.md",
+            "sdk/python/README.md", "docs/reference/cli.md",
+        ])
+        mixed = self.tenon_commit(["docs/guide/README.md", "docs/reference/deployment.md"])
+        latest = self.tenon_commit(self.project["pages"].values())
+        self.project["editions"] = [
+            {"kind": "tag", "label": "v1.0.0", "commit": old},
+            {"kind": "branch", "label": "main", "commit": mixed},
+            {"kind": "branch", "label": "dev", "commit": latest},
+        ]
+        tag, main, dev = self.collect()["example"]
+        self.assertEqual(tag["groups"], {
+            "快速开始": ["intro"], "功能参考": ["runtime", "delivery"], "通信协议": ["pipe"],
+        })
+        self.assertEqual(tag["pages"]["delivery"]["file"], "docs/developer/delivery.md")
+        self.assertEqual(list(main["pages"]), ["intro", "delivery", "cli", "pipe", "python"])
+        self.assertEqual(main["pages"]["delivery"]["file"], "docs/reference/deployment.md")
+        self.assertFalse((self.root / "work/example/main/runtime.md").exists())
+        self.assertEqual(list(dev["groups"].items()), [
+            ("快速开始", ["intro", "start", "services"]),
+            ("功能参考", ["model", "runtime", "configuration", "delivery", "cli"]),
+            ("通信协议", ["protocol", "pipe"]),
+            ("SDK", ["python"]),
+        ])
+        self.assertEqual(dev["pages"]["model"]["file"], "docs/reference/package.md")
+        self.assertEqual(dev["pages"]["runtime"]["file"], "docs/reference/runtime.md")
+
+    def test_tenon_dev_requires_all_pages_of_the_selected_layout(self):
+        self.project = tomllib.loads((ROOT / "sources.toml").read_text())["tenon"]
+        old = self.tenon_commit(self.project["legacy_pages"].values())
+        self.project["editions"] = [{"kind": "branch", "label": "dev", "commit": old}]
+        legacy = self.collect()["example"][0]
+        self.assertEqual(len(legacy["pages"]), 9)
+        self.assertNotIn("SDK", legacy["groups"])
+        self.project["editions"][0]["commit"] = self.tenon_commit(
+            path for key, path in self.project["pages"].items() if key != "runtime"
+        )
+        with self.assertRaisesRegex(ValueError, "docs/reference/runtime.md"):
+            assemble({"example": self.project}, self.root / "next", self.root / "repos")
+
     def test_dependency_uses_exact_revision_or_fixed_source(self):
         host = {"repository": "tenon-host"}
         releases = [{"commit": self.old, "path": "tenon/v1.0.0/"}]
