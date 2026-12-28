@@ -125,8 +125,18 @@ def snapshot(repo, project, edition, source, *, tenon):
         files = set(git(repo, "ls-tree", "-r", "--name-only", commit).splitlines())
         # Select one guide layout per commit. Old architecture notes may still exist.
         legacy = project.get("legacy_pages")
+        previous = project.get("previous_pages")
         if legacy and paths["intro"] not in files and legacy["intro"] in files:
             paths = legacy
+        elif (
+            previous
+            and paths["intro"] in files
+            and previous["python"] in files
+            and paths["python"] not in files
+            and paths["contributing"] not in files
+        ):
+            # Before consolidation the SDK guide lived next to its Python sources.
+            paths = previous
         if partial:
             if manifest not in files or paths["intro"] not in files:
                 return None

@@ -168,7 +168,8 @@ class AssemblyTest(unittest.TestCase):
         ]
         tag, main, dev = self.collect()["example"]
         self.assertEqual(tag["groups"], {
-            "快速开始": ["intro"], "功能参考": ["runtime", "delivery"], "通信协议": ["pipe"],
+            "快速开始": ["intro"], "功能参考": ["runtime"],
+            "部署使用": ["delivery"], "通信协议": ["pipe"],
         })
         self.assertEqual(tag["pages"]["delivery"]["file"], "docs/developer/delivery.md")
         self.assertEqual(list(main["pages"]), ["intro", "delivery", "cli", "pipe", "python"])
@@ -176,12 +177,39 @@ class AssemblyTest(unittest.TestCase):
         self.assertFalse((self.root / "work/example/main/runtime.md").exists())
         self.assertEqual(list(dev["groups"].items()), [
             ("快速开始", ["intro", "start", "services"]),
-            ("功能参考", ["model", "runtime", "configuration", "delivery", "cli"]),
+            ("部署使用", ["install", "delivery", "cli"]),
+            ("功能参考", ["model", "runtime", "configuration"]),
             ("通信协议", ["protocol", "pipe"]),
             ("SDK", ["python"]),
+            ("参与开发", ["contributing", "roadmap"]),
+            ("架构设计", ["host-runtime", "management", "decisions"]),
         ])
+        self.assertEqual(dev["pages"]["install"]["file"], "docs/guide/install.md")
         self.assertEqual(dev["pages"]["model"]["file"], "docs/reference/package.md")
         self.assertEqual(dev["pages"]["runtime"]["file"], "docs/reference/runtime.md")
+
+    def test_tenon_sdk_move_keeps_the_same_route_and_separate_snapshots(self):
+        self.project = tomllib.loads((ROOT / "sources.toml").read_text())["tenon"]
+        before = self.tenon_commit(self.project["previous_pages"].values())
+        self.project["editions"] = [{"kind": "branch", "label": "dev", "commit": before}]
+        previous = self.collect()["example"][0]
+        self.assertEqual(len(previous["pages"]), 11)
+        self.assertEqual(previous["pages"]["python"]["file"], "sdk/python/README.md")
+        self.assertNotIn("参与开发", previous["groups"])
+        # A leftover SDK README cannot replace a missing article after migration.
+        partial = self.tenon_commit(["docs/CONTRIBUTING.md"])
+        latest = self.tenon_commit(self.project["pages"].values())
+        self.project["editions"] = [
+            {"kind": "branch", "label": "main", "commit": partial},
+            {"kind": "branch", "label": "dev", "commit": latest},
+        ]
+        main, dev = assemble({"example": self.project}, self.root / "next", self.root / "repos")["example"]
+        self.assertNotIn("python", main["pages"])
+        self.assertNotIn("SDK", main["groups"])
+        self.assertEqual(dev["pages"]["python"]["file"], "docs/sdk/python.md")
+        self.assertEqual(dev["pages"]["contributing"]["file"], "docs/CONTRIBUTING.md")
+        self.assertEqual(dev["pages"]["host-runtime"]["file"], "docs/architecture/runtime.md")
+        self.assertTrue(all(p["file"].startswith("docs/") for p in dev["pages"].values()))
 
     def test_tenon_dev_requires_all_pages_of_the_selected_layout(self):
         self.project = tomllib.loads((ROOT / "sources.toml").read_text())["tenon"]

@@ -1,25 +1,48 @@
 # 每个软件项目只取 main、dev 和标签指向的快照。只装配列出的 Markdown。
 [tenon]
 name = "Tenon"
-summary = "构建本地模块化软件，理解包与服务、进程生命周期和双向 RPC。"
+summary = "在 Linux 上部署和管理 Tenon 应用，或开发可以相互协作的模块。"
 repository = "tenon-host"
 version_field = "Cargo.toml:package"
 
 [tenon.groups]
 "快速开始" = ["intro", "start", "services"]
-"功能参考" = ["model", "runtime", "configuration", "delivery", "cli"]
+"部署使用" = ["install", "delivery", "cli"]
+"功能参考" = ["model", "runtime", "configuration"]
 "通信协议" = ["protocol", "pipe"]
 SDK = ["python"]
+"参与开发" = ["contributing", "roadmap"]
+"架构设计" = ["host-runtime", "management", "decisions"]
 
 [tenon.pages]
 intro = "docs/guide/README.md"
 start = "docs/guide/getting-started.md"
 services = "docs/guide/services.md"
+install = "docs/guide/install.md"
+delivery = "docs/reference/deployment.md"
+cli = "docs/reference/cli.md"
 model = "docs/reference/package.md"
 runtime = "docs/reference/runtime.md"
 configuration = "docs/reference/configuration.md"
+protocol = "docs/protocol/README.md"
+pipe = "docs/protocol/pipe.md"
+python = "docs/sdk/python.md"
+contributing = "docs/CONTRIBUTING.md"
+roadmap = "docs/roadmap.md"
+host-runtime = "docs/architecture/runtime.md"
+management = "docs/architecture/management.md"
+decisions = "docs/decisions/README.md"
+
+# 已划分 guide/reference、但 Python SDK 说明尚未迁入 docs/ 的版本。
+[tenon.previous_pages]
+intro = "docs/guide/README.md"
+start = "docs/guide/getting-started.md"
+services = "docs/guide/services.md"
 delivery = "docs/reference/deployment.md"
 cli = "docs/reference/cli.md"
+model = "docs/reference/package.md"
+runtime = "docs/reference/runtime.md"
+configuration = "docs/reference/configuration.md"
 protocol = "docs/protocol/README.md"
 pipe = "docs/protocol/pipe.md"
 python = "sdk/python/README.md"
@@ -29,10 +52,10 @@ python = "sdk/python/README.md"
 intro = "docs/developer/README.md"
 start = "docs/developer/getting-started.md"
 services = "docs/developer/services.md"
+delivery = "docs/developer/delivery.md"
 model = "docs/architecture/model.md"
 runtime = "docs/architecture/runtime.md"
 configuration = "docs/developer/configuration.md"
-delivery = "docs/developer/delivery.md"
 protocol = "docs/protocol/README.md"
 pipe = "docs/protocol/pipe.md"
 
