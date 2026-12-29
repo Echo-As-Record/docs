@@ -241,6 +241,29 @@ class AssemblyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "docs/reference/runtime.md"):
             assemble({"example": self.project}, self.root / "next", self.root / "repos")
 
+    def test_eupho_keeps_old_routes_and_uses_the_new_guide_as_home(self):
+        self.project = tomllib.loads((ROOT / "sources.toml").read_text())["eupho"]
+        (self.repo / "pyproject.toml").write_text('[project]\nversion="1.0.0"\n')
+        old = self.tenon_commit(self.project["legacy_pages"].values())
+        current = self.tenon_commit(self.project["pages"].values())
+        self.project["editions"] = [
+            {"kind": "branch", "label": "dev", "commit": current},
+            {"kind": "tag", "label": "v1.0.0", "commit": old},
+        ]
+        dev, tag = self.collect()["example"]
+        self.assertEqual(dev["pages"]["index"]["file"], "docs/guide/README.md")
+        self.assertEqual(tag["pages"]["index"]["file"], "docs/developer/README.md")
+        self.assertEqual(len(tag["pages"]), 13)
+        self.assertLess(tag["pages"].keys(), dev["pages"].keys())
+        self.assertNotIn("api", tag["pages"])
+        self.assertEqual(dev["pages"]["api"]["file"], "docs/api/README.md")
+        self.assertEqual(dev["pages"]["check"]["file"], "docs/modules/testing.md")
+        self.assertEqual(tag["pages"]["check"]["file"], "docs/developer/testing.md")
+        self.assertEqual(list(dev["groups"]), [
+            "开始使用", "模块开发", "模块协议", "HTTP API", "Eupho Core 开发",
+        ])
+        self.assertTrue(all(p["file"].startswith("docs/") for p in dev["pages"].values()))
+
     def test_dependency_uses_exact_revision_or_fixed_source(self):
         host = {"repository": "tenon-host"}
         releases = [{"commit": self.old, "path": "tenon/v1.0.0/"}]

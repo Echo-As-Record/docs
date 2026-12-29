@@ -7,19 +7,18 @@
 | 修改内容 | 维护位置 |
 | --- | --- |
 | Tenon 使用、部署、协议、SDK、贡献指南和架构设计 | [tenon-host 文档目录](https://github.com/eupho-project/tenon-host/tree/dev/docs) |
-| Eupho 模块教程、设置、页面和测试 | [Eupho Server 开发者指南](https://github.com/eupho-project/eupho-server/tree/dev/docs/developer) |
-| Eupho 标准服务、任务、应用和授权契约 | [Eupho Server 接入参考](https://github.com/eupho-project/eupho-server/tree/dev/docs/development) |
+| Eupho Core 部署、模块开发、模块协议、HTTP API 和 Core 开发 | [Eupho 文档站](https://eupho-project.github.io/docs/eupho/) · [Server 文档源目录](https://github.com/eupho-project/eupho-server/tree/dev/docs) |
 | 可运行的模板与模块测试 | [eupho-package-template](https://github.com/eupho-project/eupho-package-template/tree/dev) |
 | 音频处理模块 | [eupho-audio](https://github.com/eupho-project/eupho-audio/tree/dev) |
 | 首页、版本选择、主题、搜索、构建和发布 | 本仓库的 [site](site/)、[来源清单](sources.toml)、[装配器](tools/build.py) 和 [Pages 工作流](.github/workflows/pages.yml) |
 
 教程和契约在软件仓库中用普通 GitHub Flavored Markdown 编写，首行用一级标题，正文用相对链接。修改已有文章不必再改本站。新增页面或改路径时更新来源清单的白名单；保留页面键可维持网址和跨版本跳转。不要把可执行组件、凭据或私有运维记录加入清单。
 
-Tenon 的正式文档统一维护在 `tenon-host/docs/`。除仓库根 README 外，所有 Markdown 正文都应在 `tenon.pages` 中登记，按 `tenon.groups` 的顺序编排。分组只用于侧栏，不要求仓库首页逐篇链接。
+Tenon 和 Eupho Core 的正式文档分别维护在 `tenon-host/docs/` 和 `eupho-server/docs/`。除各仓库根 README 外，所有 Markdown 正文都应在相应项目的 `pages` 中登记，按 `groups` 的顺序编排。分组只用于侧栏，不要求仓库首页逐篇链接。Eupho 文档尚未定稿，跨仓库导航建议引用[默认入口](https://eupho-project.github.io/docs/eupho/)或[开发版入口](https://eupho-project.github.io/docs/eupho/dev/)，历史依据仍用固定提交。
 
 站点根目录只显示[项目选择器](site/.vitepress/theme/ProjectPicker.vue)。每个项目及历史快照的 `index` 页面键直接对应上游介绍文章，既作为版本首页也作为侧栏首篇，站点不再维护单独的概览正文。原 `intro.html` 地址跳转到同版首页，保留查询参数和锚点。
 
-构建时按每个提交自己的目录结构选择一套清单，不逐页混用。早期的 `docs/developer/` 使用 `legacy_pages`；已采用 `docs/guide/`、但 SDK 说明仍在 `sdk/python/README.md` 的版本使用 `previous_pages`；集中到 `docs/` 后使用 `pages`。SDK 文章沿用 `python` 页面键。缺少对应文章时不显示快捷入口，空分组自动隐藏。
+每个提交按自己的目录结构选择一套清单，不逐页混用。两个项目以 `docs/developer/` 为入口的旧版都使用各自的 `legacy_pages`；新版以 `docs/guide/` 为入口，使用 `pages`。Tenon 另有一套 `previous_pages`，用于已采用新入口但 SDK 说明仍在 `sdk/python/README.md` 的版本。SDK 文章沿用 `python` 页面键。缺少对应文章时不显示快捷入口，空分组自动隐藏。
 
 ## 发布与版本
 

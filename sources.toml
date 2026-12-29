@@ -60,12 +60,62 @@ pipe = "docs/protocol/pipe.md"
 
 [eupho]
 name = "Eupho Core"
-summary = "为 Eupho 编写处理器和应用，了解记录、用户授权与设置。"
+summary = "部署和管理 Eupho Core，开发处理器与应用，或通过 HTTP API 接入客户端。"
 repository = "eupho-server"
 version_field = "pyproject.toml:project"
 
+[eupho.groups]
+"开始使用" = ["index", "concepts", "delivery", "configuration", "modules", "backup", "troubleshooting"]
+"模块开发" = ["guide", "start", "processor", "apps", "ui", "settings", "check", "versions"]
+"模块协议" = ["services", "processor-protocol", "tasks", "app-api", "context"]
+"HTTP API" = ["api", "accounts", "instance", "raw-data", "records", "processing", "grants", "gateway", "access"]
+"Eupho Core 开发" = ["contributing", "verification", "engineering", "pull-request", "architecture", "storage", "processor-design", "decisions", "webview", "roadmap"]
+
 [eupho.pages]
+index = "docs/guide/README.md"
+concepts = "docs/guide/concepts.md"
+delivery = "docs/guide/install.md"
+configuration = "docs/guide/configuration.md"
+modules = "docs/guide/modules.md"
+backup = "docs/guide/backup.md"
+troubleshooting = "docs/guide/troubleshooting.md"
+guide = "docs/modules/README.md"
+start = "docs/modules/getting-started.md"
+processor = "docs/modules/processor.md"
+apps = "docs/modules/app.md"
+ui = "docs/modules/ui.md"
+settings = "docs/modules/settings.md"
+check = "docs/modules/testing.md"
+versions = "docs/modules/versions.md"
+services = "docs/protocol/services.md"
+processor-protocol = "docs/protocol/processor.md"
+tasks = "docs/protocol/task-context.md"
+app-api = "docs/protocol/app.md"
+context = "docs/protocol/context.md"
+api = "docs/api/README.md"
+accounts = "docs/api/accounts.md"
+instance = "docs/api/instance.md"
+raw-data = "docs/api/raw-data.md"
+records = "docs/api/records.md"
+processing = "docs/api/tasks.md"
+grants = "docs/api/modules.md"
+gateway = "docs/api/apps.md"
+access = "docs/api/compatibility.md"
+contributing = "docs/CONTRIBUTING.md"
+verification = "docs/verification.md"
+engineering = "docs/engineering.md"
+pull-request = "docs/pull_request_template.md"
+architecture = "docs/architecture/overview.md"
+storage = "docs/architecture/storage.md"
+processor-design = "docs/architecture/processors.md"
+decisions = "docs/decisions/README.md"
+webview = "docs/proposals/webview.md"
+roadmap = "docs/roadmap.md"
+
+# 旧版以模块作者指南为首页，按原页面键保留已有网址。
+[eupho.legacy_pages]
 index = "docs/developer/README.md"
+delivery = "docs/development/tenon.md"
 start = "docs/developer/getting-started.md"
 processor = "docs/developer/processor.md"
 apps = "docs/developer/app.md"
@@ -77,4 +127,3 @@ services = "docs/development/role-services.md"
 tasks = "docs/development/live-tasks.md"
 app-api = "docs/development/apps.md"
 access = "docs/development/dev0-2.md"
-delivery = "docs/development/tenon.md"
