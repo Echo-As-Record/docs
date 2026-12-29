@@ -28,9 +28,32 @@ Tenon 和 Eupho Core 的正式文档分别维护在 `tenon-host/docs/` 和 `euph
 - `dev` 必须具备全部配置页面。`main` 或标签没有软件清单或公开指南入口时，不从其他版本补文章。分支标为“暂无文档”，不可用的标签不列入菜单。切换时优先保留当前文章和章节，缺页则进入目标版本的介绍文章。
 - 默认顺序：与软件清单版本一致的最新 `v主.次.补丁` 正式版 → 可用 `main` → `dev`。正式标签与软件版本不符时跳过。其他标签不作为默认入口，使用独立的 `tags/` 路径，避免和分支重名。
 - Eupho 的配套 Tenon 链接取自该版本 `pyproject.toml` 的 `tenon-module-sdk.rev`。只有完整提交一致才跳到站内对应版本，否则打开该提交的 GitHub 文档，不按版本号猜测。站内相对链接指向同版文章，未收录的文件指向该源码提交。
-- 仅信任配置的两个上游及其发布者。格式检查不是安全沙箱。部署任务单独拥有 Pages 写权限；抓取、校验或构建失败不会覆盖现有站点。`sources.json` 记录构建输入，包括发现但不符合收录条件的标签，实际版本以站内列表为准。
+- 正文仅信任配置的两个上游及其发布者。客户端只使用经审核的公开快照。格式检查不是安全沙箱。部署任务单独拥有 Pages 写权限；抓取、校验或构建失败不会覆盖现有站点。`sources.json` 记录构建输入，包括上游固定提交、客户端映射摘要和发现但不符合收录条件的标签，实际版本以站内列表为准。
 
 GitHub 组织为 [Eupho](https://github.com/eupho-project)。构建只使用 [装配器](tools/build.py) 的 `GITHUB_OWNER` 选择上游和生成 GitHub 链接，工作流的仓库所有者只用于定位当前 Pages 清单。Eupho 的 Tenon SDK 来源必须是 `https://github.com/eupho-project/tenon-host.git`，并指定完整的 40 位小写十六进制提交号。来源或提交号不符会中止构建。文章中的外部链接保持原样。
+
+## 客户端功能对照
+
+[Eupho #173](https://github.com/eupho-project/eupho-server/issues/173) 首版只在 **Eupho 开发版 → HTTP API → 客户端功能对照** 汇总。Server `dev` 在 `docs/api/operations.toml` 提供默认 OpenAPI 派生的操作索引；没有索引的旧快照不生成该页。[Phone 公开快照](coverage/phone.toml) 来自议题正文的 `1.1.0+263` 自查表。站点只从本仓读取经审核的快照，不访问客户端仓库，不执行客户端代码。按 API 版本、方法和路径匹配，参数名不同的 `{id}`、`{record_id}` 等价。
+
+更新时由客户端负责人提供可以公开的映射，向本站提 PR，同步[登记快照日期和公开来源](tools/coverage_data.py)。Desktop 也可以按同一格式接入。客户端的代码变动不会自动更新快照。示例：
+
+```toml
+schema_version = 1
+api_version = "dev0-3"
+# 可选：client_version = "1.1.0+263"
+
+[[operations]]
+method = "GET"
+path = "/processing"
+status = "partial"
+entrances = ["开发者模式 → 上传情况 → 选择原件"]
+limitations = ["尚无跨原件筛选"]
+references = ["https://github.com/eupho-project/eupho-server/issues/171"]
+```
+
+- 方法大写，路径省略 `/api/dev0-3`，不含查询串。每项只写一次。`implemented`、`partial` 需有非空入口数组，自动调用也注明场景。`partial` 还需非空限制数组。`missing` 表示预期需要但未做，`not_applicable` 表示本端不需要。可选 `description`、`since` 为说明和首次支持版本字符串，`references` 为 GitHub HTTPS 链接数组。单个文本不超过 1024 字符。
+- 未列出的操作标为「未对照」。未登记的客户端不参与统计。服务端已删除但端侧仍引用的操作另列复核；弃用操作保留标记。版本不符、重复项、格式错误、非普通文件、超过 256 KiB 或读取失败时停止构建，保留上次发布。实现状态不是验收证据。
 
 ## 本地构建
 

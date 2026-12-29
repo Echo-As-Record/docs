@@ -2,7 +2,9 @@
 import { useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import ProjectPicker from './ProjectPicker.vue'
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
+
+const ClientCoverage = defineAsyncComponent(() => import('./ClientCoverage.vue'))
 
 const { Layout } = DefaultTheme
 const { theme, page } = useData()
@@ -31,7 +33,7 @@ function switchVersion(event) {
   <Layout>
     <template v-if="!current" #page-top><ProjectPicker /></template>
     <template v-if="current" #nav-bar-content-after>
-      <a class="projects" :href="siteRoot" target="_self">全部项目</a>
+      <a class="projects" :href="siteRoot" target="_self" aria-label="全部项目"><span>全部项目</span></a>
       <select aria-label="切换分支或标签" :title="current.label" :value="current.path" @change="switchVersion">
         <optgroup label="分支">
           <option v-for="v in branches" :key="v.label" :value="v.path || ''" :disabled="!v.path">
@@ -43,6 +45,9 @@ function switchVersion(event) {
           <option v-for="v in tags" :key="v.path" :value="v.path">{{ v.label }}</option>
         </optgroup>
       </select>
+    </template>
+    <template v-if="current?.coverage && key === 'client-coverage'" #doc-footer-before>
+      <ClientCoverage :asset="current.coverage" />
     </template>
     <template v-if="current" #doc-before>
       <div class="revision">
@@ -63,4 +68,9 @@ option:disabled { color: var(--vp-c-text-3); }
 .revision { display:flex; flex-wrap:wrap; gap:4px 18px; overflow-wrap:anywhere; color:var(--vp-c-text-2); margin-bottom:16px; font-size:13px; }
 .revision a, .projects:hover { color:var(--vp-c-brand-1); }
 @media(max-width: 767px) { .projects, select { margin-left: 0; } select { max-width: 90px; } }
+@media(max-width: 374px) {
+  .projects span { display: none; }
+  .projects::before { content: '▦'; font-size: 20px; }
+  select { min-width: 54px; max-width: 62px; }
+}
 </style>
