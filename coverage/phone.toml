@@ -1,0 +1,168 @@
+# Phone 作者公开自查快照（2026-12-29，337ae09），不是当前分支或真机验收。
+# https://github.com/eupho-project/eupho-server/issues/173
+schema_version = 1
+api_version = "dev0-3"
+client_version = "1.1.0+263"
+
+[[operations]]
+method = "GET"
+path = "/info"
+status = "implemented"
+entrances = ["自动：登录、恢复登录前核对实例和接口版本"]
+
+[[operations]]
+method = "GET"
+path = "/health/live"
+status = "not_applicable"
+description = "不打算做"
+
+[[operations]]
+method = "POST"
+path = "/auth/register"
+status = "implemented"
+entrances = ["登录页 →「创建账号」"]
+
+[[operations]]
+method = "POST"
+path = "/auth/login"
+status = "implemented"
+entrances = ["登录页 →「登录」"]
+
+[[operations]]
+method = "GET"
+path = "/users/me"
+status = "implemented"
+entrances = ["自动：启动和回到前台时核对登录", "上传前核对账号"]
+
+[[operations]]
+method = "POST"
+path = "/auth/logout"
+status = "implemented"
+entrances = ["登录页 →「退出登录」「切换账号」"]
+
+[[operations]]
+method = "PUT"
+path = "/raw-data/{id}"
+status = "implemented"
+entrances = ["自动上传（设置 → 接收方 → 默认云端的开关）", "「导入本机数据」"]
+
+[[operations]]
+method = "GET"
+path = "/raw-data"
+status = "implemented"
+entrances = ["默认云端 → 上传情况「最近发送的 20 份」", "导入时比对服务器已有的录音"]
+
+[[operations]]
+method = "GET"
+path = "/raw-data/{id}"
+status = "implemented"
+entrances = ["自动：上传后核对回执", "「下载校验」"]
+
+[[operations]]
+method = "GET"
+path = "/raw-data/{id}/file"
+status = "implemented"
+entrances = ["上传情况每一行的「下载校验」"]
+description = "只用于校验，不用于回放"
+
+[[operations]]
+method = "GET"
+path = "/records"
+status = "partial"
+entrances = ["时间线：环境音标题、语音转写", "开发者模式 → 上传情况里点一份原件看它的记录"]
+limitations = ["只读 ambient、speech 和按原件的记录；位置等其他类型不显示"]
+
+[[operations]]
+method = "GET"
+path = "/records/{id}"
+status = "not_applicable"
+
+[[operations]]
+method = "PATCH"
+path = "/records/{id}"
+status = "missing"
+
+[[operations]]
+method = "DELETE"
+path = "/records/{id}"
+status = "missing"
+
+[[operations]]
+method = "GET"
+path = "/processing"
+status = "partial"
+entrances = ["开发者模式 → 上传情况里点一份原件，只按 raw_data_id 查"]
+limitations = ["没有跨原件的列表和筛选"]
+
+[[operations]]
+method = "GET"
+path = "/processing/{id}"
+status = "missing"
+description = "部分成功的缺口看不到"
+
+[[operations]]
+method = "POST"
+path = "/processing"
+status = "missing"
+description = "任务管理分工见 Server #171"
+references = ["https://github.com/eupho-project/eupho-server/issues/171"]
+
+[[operations]]
+method = "GET"
+path = "/modules"
+status = "implemented"
+entrances = ["「应用」页和「添加应用」", "默认云端 →「收到后自动处理」", "「开始使用」页"]
+
+[[operations]]
+method = "GET"
+path = "/users/me/module-grants"
+status = "implemented"
+entrances = ["自动：应用页、添加应用、接收方设置和开始使用", "列出已授权但不在线的", "撤销前取修订"]
+
+[[operations]]
+method = "PUT"
+path = "/users/me/module-grants/{id}"
+status = "implemented"
+entrances = ["处理器详情「开启」「同意新增的内容」", "「添加应用」", "应用里用到时的权限询问", "「开始使用」→「同意并开始」"]
+
+[[operations]]
+method = "DELETE"
+path = "/users/me/module-grants/{id}"
+status = "implemented"
+entrances = ["处理器详情「停用」", "应用「移除」"]
+
+[[operations]]
+method = "GET"
+path = "/users/me/module-settings/{id}"
+status = "implemented"
+entrances = ["处理器详情和应用的「设置」"]
+
+[[operations]]
+method = "PUT"
+path = "/users/me/module-settings/{id}"
+status = "implemented"
+entrances = ["处理器详情和应用的「设置」→ 保存"]
+
+[[operations]]
+method = "GET"
+path = "/modules/{id}/frontends/{rev}/{entry}"
+status = "implemented"
+entrances = ["自动：打开网页应用时下载"]
+
+[[operations]]
+method = "POST"
+path = "/app-calls"
+status = "implemented"
+entrances = ["网页应用内的操作（旧列表页属旧版兼容路径）"]
+
+[[operations]]
+method = "GET"
+path = "/admin/settings"
+status = "not_applicable"
+description = "实例管理员使用"
+
+[[operations]]
+method = "PUT"
+path = "/admin/settings"
+status = "not_applicable"
+description = "不打算做"

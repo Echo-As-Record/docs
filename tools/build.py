@@ -12,6 +12,11 @@ import tempfile
 import tomllib
 from pathlib import Path
 
+if __package__:
+    from . import coverage_data
+else:
+    import coverage_data
+
 ROOT = Path(__file__).resolve().parents[1]
 # Only this reviewed login selects upstream repositories, even in fork builds.
 GITHUB_OWNER = "eupho-project"
@@ -92,8 +97,17 @@ def ref_path(edition):
     return "tags/encoded/" + hashlib.sha256(name.encode()).hexdigest()
 
 
+def client_snapshot(key):
+    path = ROOT / 'coverage' / f'{slug(key)}.toml'
+    if not path.is_file() or path.is_symlink() or path.stat().st_size > 256 * 1024:
+        raise ValueError(f'Expected a regular client snapshot up to 256 KiB: {key}')
+    return path.read_bytes()
+
+
 def resolve(sources, repos=None):
     return {
+        "clients": {key: hashlib.sha256(client_snapshot(key)).hexdigest()
+                    for key in coverage_data.CLIENTS},
         "site": os.environ.get("GITHUB_SHA"),
         "projects": {
             name: discover(project, repos / slug(name) if repos else None)
@@ -242,6 +256,51 @@ def assemble(sources, work, repos):
     return catalog
 
 
+def read_data(repo, commit, path):
+    # A missing declaration is different from a failed Git read or an empty file.
+    entry = git(repo, '--literal-pathspecs', 'ls-tree', commit, '--', path)
+    if not entry:
+        return None
+    if not entry.startswith(('100644 blob ', '100755 blob ')):
+        raise ValueError(f'Not a regular data file: {path}')
+    spec = f'{commit}:{path}'
+    if int(git(repo, 'cat-file', '-s', spec)) > 256 * 1024:
+        raise ValueError(f'Oversized data file: {path}')
+    return git(repo, 'cat-file', 'blob', spec)
+
+
+def add_coverage(work, repos, catalog, plan):
+    dev = next(item for item in catalog['eupho'] if item['path'] == 'eupho/dev/')
+    roots = repos if repos else work / 'repos'
+    server = read_data(roots / 'eupho', dev['commit'], coverage_data.INVENTORY)
+    if server is None:
+        # Historical snapshots predate the inventory. Never use another revision.
+        return
+    digests = plan.get('clients', {})
+    if digests.keys() != coverage_data.CLIENTS.keys():
+        raise ValueError('Expected the configured client snapshots')
+    data = []
+    for key, (label, date, url) in coverage_data.CLIENTS.items():
+        mapping = client_snapshot(key)
+        if hashlib.sha256(mapping).hexdigest() != digests[key]:
+            raise ValueError(f'Client snapshot changed since resolution: {key}')
+        snapshot = coverage_data.join(server, mapping.decode('utf-8'), dev['pages'])
+        data.append(dict(snapshot, name=label, date=date, url=url))
+    folder = work / dev['path']
+    (folder / 'public').mkdir()
+    payload = json.dumps(data, ensure_ascii=False, sort_keys=True).encode('utf-8')
+    asset = f'client-coverage-{hashlib.sha256(payload).hexdigest()[:16]}.json'
+    (folder / 'public' / asset).write_bytes(payload)
+    dev['coverage'] = asset
+    title = '客户端功能对照'
+    dev['pages']['client-coverage'] = {'title': title, 'file': coverage_data.INVENTORY}
+    group = dev['groups']['HTTP API']
+    group.insert(group.index('api') + 1, 'client-coverage')
+    # Never interpolate client text into Markdown, Vue source or site config.
+    with (folder / 'client-coverage.md').open('x', encoding='utf-8') as stream:
+        stream.write(f'---\naside: false\n---\n# {title}\n')
+
+
 def tenon_link(revision, editions, project):
     # Neither the service version nor the host SemVer identifies a source tree.
     for edition in editions:
@@ -307,6 +366,7 @@ def build(output, repos, base, plan=None):
             ):
                 raise ValueError(f"Missing development snapshot: {name}")
         catalog = assemble(sources, work, repos)
+        add_coverage(work, repos, catalog, plan)
         home = work / "home"
         home.mkdir()
         # VitePress needs an entry route. The theme renders the project picker.
