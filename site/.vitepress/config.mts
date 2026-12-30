@@ -17,7 +17,7 @@ const sidebar = current?.groups
 
 export default defineConfig({
   lang: 'zh-CN',
-  title: current ? `${current.name} · ${current.label}` : 'Tenon 与 Eupho',
+  title: current ? `${current.name} · ${current.label}` : projects.map((p: { name: string }) => p.name).join('、') + ' 文档',
   srcDir: source,
   outDir: output + '/' + prefix,
   base: base + prefix,
@@ -31,7 +31,7 @@ export default defineConfig({
     siteRoot: base,
     projects, current, versions,
     nav: [],
-    siteTitle: current?.name ?? 'Tenon / Eupho 开发文档',
+    siteTitle: current?.name ?? 'Eupho 项目文档',
     search: current ? { provider: 'local', options: {
       miniSearch: { options: {
         tokenize: (text) => text.toLowerCase().match(/[\p{Script=Han}]|[a-z0-9_]+/gu) || [],

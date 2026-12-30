@@ -348,10 +348,13 @@ class AssemblyTest(unittest.TestCase):
         )
 
     def test_build_plan_requires_configured_projects_and_explicit_ref_kind(self):
-        dev = {"label": "dev", "commit": self.new}
+        dev = {"kind": "branch", "label": "dev", "commit": self.new}
+        original = {"tenon": [dev], "eupho": [dev]}
+        missing_kind = {"label": "dev", "commit": self.new}
         for projects, error in [
-            ({"tenon": [dev], "other": [dev]}, "projects"),
-            ({"tenon": [dev], "eupho": [dev]}, "Missing development snapshot"),
+            ({**original, "other": [dev]}, "projects"),
+            (original, "projects"),
+            ({**original, "formats": [missing_kind]}, "Missing development snapshot: formats"),
         ]:
             with self.subTest(projects=projects):
                 with self.assertRaisesRegex(ValueError, error):
@@ -375,6 +378,7 @@ class RedirectTest(unittest.TestCase):
         dist = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (dist / "index.html").touch()
         for folder, pages in {
+            "formats/dev": ["index"],
             "eupho/main": ["index"],
             "eupho/dev": ["index", "versions"],
             "tenon/dev": ["index", "start", "model", "protocol"],
@@ -384,11 +388,14 @@ class RedirectTest(unittest.TestCase):
             for page in pages:
                 (dist / folder / f"{page}.html").touch()
         catalog = {
+            "formats": [{"path": "formats/dev/"}],
             "eupho": [{"path": "eupho/main/"}, {"path": "eupho/dev/"}],
             "tenon": [{"path": "tenon/dev/"}, {"path": "tenon/tags/old/"}],
         }
         write_redirects(dist, "/docs/", catalog)
         for old, new in {
+            "formats/index.html": "formats/dev/",
+            "formats/dev/intro.html": "formats/dev/",
             "eupho/index.html": "eupho/main/",
             "tenon/index.html": "tenon/dev/",
             "tenon/dev/intro.html": "tenon/dev/",

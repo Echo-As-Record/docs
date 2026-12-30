@@ -437,7 +437,7 @@ if __name__ == "__main__":
         "--plan", type=Path, help="Use the exact revisions resolved earlier"
     )
     parser.add_argument(
-        "--repos", type=Path, help="Local Git repositories under tenon/ and eupho/"
+        "--repos", type=Path, help="Local Git repositories under tenon/, eupho/ and formats/"
     )
     parser.add_argument("--base", default="/")
     args = parser.parse_args()

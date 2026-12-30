@@ -6,7 +6,7 @@ const { theme } = useData()
 
 <template>
   <main class="desk">
-    <div class="deck"><span class="sign" aria-hidden="true"></span> DEVELOPMENT &amp; DEPLOYMENT</div>
+    <div class="deck"><span class="sign" aria-hidden="true"></span> DEVELOPMENT · DEPLOYMENT · FORMATS</div>
     <h1>选择项目<span>。</span></h1>
     <div class="routes">
       <section v-for="p in theme.projects" :key="p.path" class="route" :class="p.path.split('/')[0]">
