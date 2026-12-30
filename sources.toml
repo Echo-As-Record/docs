@@ -127,3 +127,25 @@ services = "docs/development/role-services.md"
 tasks = "docs/development/live-tasks.md"
 app-api = "docs/development/apps.md"
 access = "docs/development/dev0-2.md"
+
+[formats]
+name = "Eupho Formats"
+summary = "查阅 AI 对话、附件与归档的格式规范，了解兼容性要求及与 Eupho 的映射。"
+repository = "eupho-formats"
+version_field = "pyproject.toml:project"
+
+[formats.groups]
+"开始使用" = ["index", "conventions", "compatibility"]
+"AI 对话" = ["ai-conversation", "specification", "attachments", "archive", "eupho-mapping"]
+"参与标准制定" = ["contributing"]
+
+[formats.pages]
+index = "docs/guide/README.md"
+conventions = "docs/conventions.md"
+compatibility = "docs/compatibility.md"
+ai-conversation = "docs/ai-conversation/README.md"
+specification = "docs/ai-conversation/specification.md"
+attachments = "docs/ai-conversation/attachments.md"
+archive = "docs/ai-conversation/archive.md"
+eupho-mapping = "docs/ai-conversation/eupho-mapping.md"
+contributing = "docs/CONTRIBUTING.md"
